@@ -16,7 +16,7 @@ The ML track (Phases 1–4) and web track (Phases 5–8) can be interleaved. The
 
 Notes:
 - The home directory (`~`) is itself a git repo. `NBA/` got its own repo with `git init`, so it no longer shows up there. The home-directory repo was left alone.
-- GitHub: `ivanx000/NBA` (public). pnpm wasn't installed: added globally (`npm i -g pnpm@12`) and pinned via `packageManager`.
+- GitHub: `ivanxie0615/NBA` (public). pnpm wasn't installed: added globally (`npm i -g pnpm@12`) and pinned via `packageManager`.
 - Next.js is 16.4 (Turbopack, Tailwind v4 through the `@tailwindcss/turbopack` loader, no PostCSS; `cacheComponents` on). ESLint uses the flat config (`next lint` is gone). `pnpm typecheck` runs `next typegen` first so the global `LayoutProps`/`PageProps` types exist.
 - shadcn 4.23 (`radix-nova` preset) replaces `clsx` + `tailwind-merge` with its own `cn` package.
 - `web/` imports `../../shared/teams.json` directly. `turbopack.root` and `outputFileTracingRoot` are set to the repo root so this works in dev, build and on Vercel.
@@ -533,7 +533,7 @@ Three known gaps closed (the user's request, 2026-12-21): playoff player lines, 
 - [x] Playoff player lines: a blend that beats the last-10 average on every target on past postseasons, then the one-time 2025-26 test; `predict`, the backfill command and the game page cover play-in and playoff games
 - [x] Season odds: expected rosters in every remaining game (`simulate/roster.py`), adopted on the 2021-22..2024-25 backtest
 - [x] Docs (ML_PLAN 6b, 6d, 6f; the site's docs pages; README; CLAUDE.md)
-- [ ] Prod: push, then `tipoff backfill --what odds --target prod` and `tipoff backfill --what postseason-players --target prod`
+- [x] Prod (2026-12-22): pushed; season odds backfilled for 64 days (2026-10-20 to 12-22) and 1,453 player lines for the 91 play-in and playoff games of 2025-26. Run `tipoff ingest` first: the backfill reads local data, which was 12 days old
 - [x] Season odds with rosters scored on 2025-26 (`tipoff simulate --test --force-retest`, the user's decision, 2026-12-22): better than the version without them on three of four events, slightly worse on the title, still behind the standings alone on making the playoffs and the title
 
 Notes:

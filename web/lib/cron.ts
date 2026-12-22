@@ -10,7 +10,7 @@ import { timingSafeEqual } from "node:crypto";
  * refresh runs once a day), so a duplicate run does nothing. The site still never runs the model.
  */
 
-export const REPO = "ivanx000/NBA";
+export const REPO = "ivanxie0615/NBA";
 export const REF = "main";
 
 export type CronJob = {

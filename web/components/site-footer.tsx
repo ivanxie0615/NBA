@@ -1,4 +1,4 @@
-const GITHUB_URL = "https://github.com/ivanx000/NBA";
+const GITHUB_URL = "https://github.com/ivanxie0615/NBA";
 
 export function SiteFooter() {
   return (
