@@ -419,7 +419,7 @@ def read_frames(engine, seasons: tuple[str, ...], staged_dir: Path | None = None
             select c.game_id, g.game_date, g.season, c.player_id, c.pts, c.reb, c.ast,
                    c.actual_minutes, c.actual_pts, c.actual_reb, c.actual_ast
             from current_player_projections c join games g using (game_id)
-            where g.season = any(:seasons)
+            where g.season = any(:seasons) and g.season_type = 'regular'
         """), conn, params=params) if players else pd.DataFrame()  # fmt: skip
     frames = {"win": win, "margin": score, "total": score}
     if players and not proj.empty:

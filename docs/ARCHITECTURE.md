@@ -91,7 +91,7 @@ GitHub cron runs in UTC, so Actions times drift by an hour with DST (shown for E
 │   │   │   ├── train_live_players.py # selection on 2024-25, one-time test, tipoff-live-player@champion
 │   │   │   └── monitor_history.py # the monitor's rules set and checked on 2017-18..2024-25
 │   │   ├── evaluate/             # backtest, metrics, calibration, plots
-│   │   ├── predict/              # inference; explain.py turns contributions into top factors; players.py projects lines (+ backfill); live.py is the game-night job and the chart backfill; live_players.py the live player lines
+│   │   ├── predict/              # inference; explain.py turns contributions into top factors; players.py projects lines (+ backfill); live.py is the game-night job and the chart backfill; live_players.py the live player lines (a late scratch from the box score's inactive list)
 │   │   ├── publish/              # writes to Postgres (SQLAlchemy); players.py: projections + actual lines; monitor.py: the model monitor's checks
 │   │   └── cli.py                # typer CLI: tipoff ingest|features|train|predict|publish|results|backfill|daily|live|monitor|state
 │   ├── tests/
@@ -304,7 +304,7 @@ create table live_player_lines (
 - `publish` refuses to write a live prediction for a game whose `tipoff_utc` has passed. The upsert also carries `WHERE games.tipoff_utc > now()`, so a started game's prediction can't be replaced even if the local clock is wrong. Past predictions are immutable.
 - Backfilled rows (`source = 'backfill'`, model version `game-vN-wf`) are weekly walk-forward predictions: each comes from a model trained only on games before its week. They're labelled so `/performance` can say which history is a backtest and which was published live. They never replace live rows.
 - `/performance` joins `current_game_predictions` with `games where status = 'final'`.
-- Player projections follow the same rules: live sets are only written for games that haven't tipped off (checked against the database clock in the write's transaction, with the games' rows locked), each game's set is replaced whole for its model version so a player who drops out doesn't linger, and backfilled sets (`player-vN-wf`) never touch live rows. `tipoff results` fills `actual_*` from the staged box scores once a game is final; a projected player missing from a final box score gets `actual_minutes = 0`.
+- Player projections follow the same rules: live sets are only written for games that haven't tipped off (checked against the database clock in the write's transaction, with the games' rows locked), each game's set is replaced whole for its model version so a player who drops out doesn't linger, and backfilled sets (`player-vN-wf`) never touch live rows. Play-in and playoff games use the postseason blend (`player-vN-post`, backfilled as `player-vN-post-wf`). `tipoff results` fills `actual_*` from the staged box scores once a game is final; a projected player missing from a final box score gets `actual_minutes = 0`.
 
 ## 5. Web data flow
 

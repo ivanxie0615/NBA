@@ -8,7 +8,7 @@ import pandas as pd
 
 from tipoff.ingest.pbp_players import final_lines, game_lines, lines_at, parse_events
 from tipoff.models.live_players import STATS, baseline_final, grade, model_inputs
-from tipoff.predict.live_players import lines
+from tipoff.predict.live_players import inactive_players, lines
 
 HOME, AWAY = 1610612747, 1610612738
 HOME_FIVE = [11, 12, 13, 14, 15]
@@ -161,3 +161,25 @@ def test_game_night_rows():
     done = lines(_game().doc(), proj, HOME, _Model(), final=True)
     by = {p["playerId"]: p for p in done["players"]}
     assert done["is_final"] and by[11]["projPts"] == by[11]["pts"] == 4
+
+
+def test_a_late_scratch_is_out():
+    proj = pd.DataFrame({"player_id": [11, 98, 99], "team_id": [HOME, HOME, AWAY],
+                         "proj_minutes": [34.0, 20.0, 25.0], "proj_pts": [22.0, 8.0, 10.0],
+                         "proj_reb": [5.0, 3.0, 4.0], "proj_ast": [6.0, 1.0, 2.0]})  # fmt: skip
+    box = {"game": {"gameStatus": 2, "homeTeam": {"players": [
+        {"personId": 11, "status": "ACTIVE", "played": "1"},
+        {"personId": 98, "status": "ACTIVE", "played": "0"}]},
+        "awayTeam": {"players": [
+            {"personId": 99, "status": "INACTIVE", "played": "0"}]}}}  # fmt: skip
+    assert inactive_players(box) == {99}
+    assert inactive_players({"game": {**box["game"], "gameStatus": 1}}) is None
+    d = _game(through_period=1)
+    d.actions = [a for a in d.actions if a.get("subType") != "end"]
+    by = {
+        p["playerId"]: p for p in lines(d.doc(), proj, HOME, _Model(), False, {99, 11})["players"]
+    }
+    assert by[99]["out"] and by[99]["projPts"] == by[99]["projPtsHi"] == 0
+    # Dressed but not in yet: still projected. In the game: never out, whatever the list says.
+    assert not by[98]["out"] and by[98]["projPts"] == 1.0
+    assert not by[11]["out"] and by[11]["projPts"] == 5.0

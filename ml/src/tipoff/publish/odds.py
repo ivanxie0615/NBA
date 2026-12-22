@@ -7,6 +7,7 @@ today's games). Never touches stats.nba.com. A re-run for the same date replaces
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import date
 
@@ -15,7 +16,14 @@ from sqlalchemy import Engine, MetaData, Table, text
 
 from tipoff.config import CURRENT_SEASON, RAW_CDN_DIR, STAGED_DIR
 from tipoff.db import upsert
+from tipoff.features.elo import EloParams
+from tipoff.simulate.roster import Rosters
 from tipoff.simulate.season import SimConfig, simulate_season
+
+log = logging.getLogger(__name__)
+
+# What the site's odds run: Elo, hot, shifted by each team's expected roster (Phase 23).
+DAILY = SimConfig(roster=True)
 
 # Schedule id prefixes the odds use (the NBA Cup final, 006, counts for nothing).
 PREFIX_TO_TYPE = {"002": "regular", "005": "playin", "004": "playoffs"}
@@ -35,6 +43,7 @@ ODDS_COLUMNS = ["wins_now", "losses_now", "wins_mean", "losses_mean", "wins_p10"
 class Inputs:
     history: pd.DataFrame  # played games, staged format
     schedule: pd.DataFrame  # this season's schedule (cdn): regular season, play-in, playoffs
+    rosters: Rosters | None = None  # from the staged box scores; None runs on Elo alone
 
 
 def load_inputs(season: str = CURRENT_SEASON) -> Inputs:
@@ -44,7 +53,16 @@ def load_inputs(season: str = CURRENT_SEASON) -> Inputs:
     history = pd.read_parquet(STAGED_DIR / "games.parquet")
     schedule = pd.read_parquet(RAW_CDN_DIR / "schedule" / f"{season}.parquet")
     schedule = schedule[schedule["game_id"].str[:3].isin(PREFIX_TO_TYPE)]
-    return Inputs(add_schedule_finals(history, schedule, season), schedule)
+    return Inputs(add_schedule_finals(history, schedule, season), schedule, _rosters())
+
+
+def _rosters() -> Rosters | None:
+    try:
+        players = pd.read_parquet(STAGED_DIR / "player_games.parquet")
+        return Rosters(players, EloParams.load().carryover)
+    except Exception:  # the odds still run, on Elo alone
+        log.exception("reading rosters for the season odds")
+        return None
 
 
 def add_schedule_finals(history: pd.DataFrame, schedule: pd.DataFrame, season: str) -> pd.DataFrame:
@@ -93,7 +111,8 @@ def simulate_day(engine: Engine | None, day: date, inputs: Inputs, config: SimCo
                  season: str = CURRENT_SEASON) -> pd.DataFrame:  # fmt: skip
     overrides = published_probs(engine, day) if engine is not None else {}
     out = simulate_season(inputs.history, inputs.schedule, season, day,
-                          config=config or SimConfig(), overrides=overrides)  # fmt: skip
+                          config=config or DAILY, overrides=overrides,
+                          rosters=inputs.rosters)  # fmt: skip
     out.attrs["overrides"] = len(overrides)
     return out
 

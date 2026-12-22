@@ -9,6 +9,7 @@ from sqlalchemy import text
 from test_db import BOS, NOW, NYK, engine  # noqa: F401  (the fixture)
 from test_db_live import Clock, Margin, _board, _published
 from test_db_players import _proj
+from tipoff.ingest.http import PermanentHTTPError
 from tipoff.ingest.nba_cdn import SCOREBOARD_URL
 from tipoff.predict.live import run_live
 from tipoff.publish.players import publish_projections
@@ -44,6 +45,17 @@ def _doc(n_made):
     return {"game": {"gameId": GID, "actions": acts}}
 
 
+def _box(out):
+    """Players 1 and 3 (BOS) and 2 (NYK), with ``out`` not dressed."""
+
+    def p(i):
+        return {"personId": i, "status": "INACTIVE" if i in out else "ACTIVE",
+                "played": "0" if i in out else "1"}  # fmt: skip
+
+    return {"game": {"gameStatus": 2, "homeTeam": {"players": [p(1), p(3)]},
+                     "awayTeam": {"players": [p(2)]}}}  # fmt: skip
+
+
 def test_game_night_loop_writes_player_lines(engine):  # noqa: F811
     tip = NOW - timedelta(minutes=30)
     # Projections are published before tip-off; then the game starts.
@@ -53,8 +65,17 @@ def test_game_night_loop_writes_player_lines(engine):  # noqa: F811
                    _board([(GID, 3, tip, 6, 0)])])  # fmt: skip
     docs = [_doc(2), _doc(3)]
 
+    boxes = [None, _box(out=[3])]  # not up on the first loop; read once after that
+
     def fetch(url):
-        return next(boards) if url == SCOREBOARD_URL else docs.pop(0)
+        if url == SCOREBOARD_URL:
+            return next(boards)
+        if "boxscore" in url:
+            box = boxes.pop(0)
+            if box is None:
+                raise PermanentHTTPError("403")
+            return box
+        return docs.pop(0)
 
     clock = Clock()
     run = run_live(engine, Margin(), fetch=fetch, clock=clock, sleep=clock.sleep,
@@ -70,3 +91,5 @@ def test_game_night_loop_writes_player_lines(engine):  # noqa: F811
     # Final: the projection is the line itself.
     assert by[1]["pts"] == 6 and by[1]["projPts"] == by[1]["projPtsHi"] == 6
     assert by[2]["reb"] == 1 and by[3]["pts"] == 0
+    # The box score was missing at first, which never stops the lines; then it says 3 is out.
+    assert not boxes and by[3]["out"] and not by[1]["out"]

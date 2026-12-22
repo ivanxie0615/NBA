@@ -110,4 +110,4 @@ export function seriesContext(
 
 /** Why a game has no player projections when it's a postseason game (see ML_PLAN 6d). */
 export const POSTSEASON_PLAYERS_NOTE =
-  "Player projections cover regular-season games only: on past playoffs they did no better than each player's last 10 games.";
+  "Player lines in the playoffs blend the projection with each player's recent games, playoff games included.";

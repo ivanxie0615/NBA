@@ -82,9 +82,29 @@ This season so far (a weekly walk-forward backtest: each week from models traine
 games), the edge is the same: minutes 6.7% better, points 3.6%, rebounds 2.7%, assists 2.8%, with
 the ranges holding 79–80% of real lines.
 
+## In the playoffs
+
+Playoff rotations are different: starters play more, the bench less, and scoring drops. Used as they
+are, these projections missed by more than a plain average of each player's last 10 games. So
+play-in and playoff lines come from a blend: for each number, a simple regression on the projection,
+the last-10 average (playoff games included) and recent minutes, fit on past postseasons. It aims at
+the middle of the likely outcomes, so it runs slightly low on average: big games pull the average up.
+
+Average miss, each postseason projected from earlier ones only (2018-19 to 2024-25), then the
+2025-26 postseason, held out and scored once (1,789 lines):
+
+| | Minutes | Points | Rebounds | Assists |
+|---|---|---|---|---|
+| Last 10 games, 2018-19 to 2024-25 | 5.67 | 5.09 | 2.06 | 1.38 |
+| **Blend** | **5.09** | **4.76** | **1.95** | **1.26** |
+| Last 10 games, 2025-26 | 5.75 | 4.81 | 1.99 | 1.36 |
+| **Blend, 2025-26** | **5.04** | **4.44** | **1.87** | **1.24** |
+
+The 80% ranges held 82.4% of real points, 81.7% of rebounds and 80.7% of assists in 2025-26.
+
 ## Limits
 
 - **Who plays:** a player who missed the previous game isn't projected, even if he's back tonight,
-  and a late scratch still gets a line.
+  and a late scratch still gets a pregame line (he's marked Out once the game starts).
 - **Opening night and trades:** a player counts for his new team only once he's played for it.
 - **No jersey numbers yet:** the game logs don't carry them, so players are shown by initials.

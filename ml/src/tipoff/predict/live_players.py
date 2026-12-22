@@ -1,6 +1,10 @@
 """Live player lines on game night (Phase 22): each projected player's line so far and projected
 final, from the same play-by-play document the win probability reads, written to
-``live_player_lines`` (one row per game). Only for games with published player projections."""
+``live_player_lines`` (one row per game). Only for games with published player projections.
+
+The play-by-play never says a player isn't dressed, so a late scratch would keep a projected line.
+The game's box score does (``inactive_players``): those players are marked ``out``, with nothing
+projected."""
 
 from __future__ import annotations
 
@@ -29,6 +33,16 @@ def published_projections(engine: Engine, game_ids: list[str]) -> dict[str, pd.D
             from current_player_projections where game_id = any(:ids)
         """), conn, params={"ids": list(game_ids)})  # fmt: skip
     return {gid: g.reset_index(drop=True) for gid, g in df.groupby("game_id")}
+
+
+def inactive_players(box: dict[str, Any]) -> set[int] | None:
+    """The players a box score lists as inactive (scratched, injured, not with the team), or None
+    before tip-off, when the lists aren't final. A dressed player who doesn't get in is active."""
+    g = box["game"]
+    if int(g.get("gameStatus") or 0) < 2:
+        return None
+    return {int(p["personId"]) for side in ("homeTeam", "awayTeam") for p in g[side]["players"]
+            if p.get("status") == "INACTIVE" and str(p.get("played")) != "1"}  # fmt: skip
 
 
 def game_state(doc: dict[str, Any]) -> dict[str, float]:
@@ -63,21 +77,24 @@ def player_rows(doc: dict[str, Any], proj: pd.DataFrame, home_team_id: int) -> p
 
 
 def lines(doc: dict[str, Any], proj: pd.DataFrame, home_team_id: int, model,
-          final: bool = False) -> dict:  # fmt: skip
-    """The ``live_player_lines`` values for a game. When ``final``, the projection is the line."""
+          final: bool = False, inactive: set[int] | None = None) -> dict:  # fmt: skip
+    """The ``live_player_lines`` values for a game. When ``final``, the projection is the line.
+    ``inactive`` players who haven't appeared are ``out``: their line is zero and stays there."""
     st = game_state(doc)
     rows = player_rows(doc, proj, home_team_id)
     pred = None if final else model.predict(rows)
     players = []
     for i, r in rows.iterrows():
+        out = (int(r["player_id"]) in (inactive or ()) and r["minutes"] == 0
+               and not r["on_floor"])  # fmt: skip
         p: dict[str, Any] = {"playerId": int(r["player_id"]), "teamId": int(r["team_id"]),
                              "minutes": round(float(r["minutes"]), 1), "pf": int(r["pf"]),
-                             "onFloor": bool(r["on_floor"])}  # fmt: skip
+                             "onFloor": bool(r["on_floor"]), "out": bool(out)}  # fmt: skip
         for s in STATS:
             cap = s.capitalize()
             now = float(r[s])
             p[s] = int(now)
-            if final:
+            if final or out:
                 p[f"proj{cap}"] = p[f"proj{cap}Lo"] = p[f"proj{cap}Hi"] = now
             else:
                 p[f"proj{cap}"] = round(float(pred.loc[i, s]), 1)

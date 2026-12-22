@@ -4,16 +4,16 @@ Seasons 2021-22, 2022-23, 2023-24, 2024-25, simulated on the first day of the pl
 
 | Stage | Config | playoffs (Brier) | round2 (Brier) | conf_finals (Brier) | finals (Brier) | title (Brier) |
 |---|---|---|---|---|---|---|
-| play-in | follows | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
-| play-in | frozen | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
-| round 1 | follows | 0.0000 | 0.0838 | 0.0911 | 0.0488 | 0.0229 |
-| round 1 | frozen | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
-| round 2 | follows | 0.0000 | 0.0141 | 0.0741 | 0.0467 | 0.0218 |
-| round 2 | frozen | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
-| conference finals | follows | 0.0000 | 0.0000 | 0.0000 | 0.0326 | 0.0210 |
-| conference finals | frozen | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
-| finals | follows | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0125 |
-| finals | frozen | 0.0376 | 0.0842 | 0.0916 | 0.0489 | 0.0227 |
+| play-in | follows | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
+| play-in | frozen | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
+| round 1 | follows | 0.0000 | 0.0791 | 0.0893 | 0.0501 | 0.0243 |
+| round 1 | frozen | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
+| round 2 | follows | 0.0000 | 0.0139 | 0.0782 | 0.0488 | 0.0225 |
+| round 2 | frozen | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
+| conference finals | follows | 0.0000 | 0.0000 | 0.0000 | 0.0323 | 0.0215 |
+| conference finals | frozen | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
+| finals | follows | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0112 |
+| finals | frozen | 0.0381 | 0.0796 | 0.0907 | 0.0506 | 0.0242 |
 
 ## The bracket matches the real one
 

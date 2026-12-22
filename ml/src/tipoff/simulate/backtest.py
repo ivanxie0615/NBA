@@ -12,7 +12,9 @@ scored against what happened:
 
 Next to two baselines: the same simulation with every team rated the same (``flat``: only the
 standings so far and home court), and itself without in-season rating updates (``cold``). The
-lowest pooled Brier score on the "playoffs" event chooses hot vs cold.
+lowest pooled Brier score on the "playoffs" event chooses hot vs cold. ``roster`` (the chosen one
+plus the expected-roster shift, Phase 23) replaces it only if it has a lower pooled Brier on
+"playoffs" and on the average of the four events; its settings are fit on seasons before these.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import pandas as pd
 from tipoff.config import REPORTS_DIR, TEST_SEASON
 from tipoff.features.elo import EloParams
 from tipoff.seasons import season_start_year
+from tipoff.simulate.roster import Rosters
 from tipoff.simulate.season import SimConfig, simulate_season
 
 BACKTEST_SEASONS = ("2021-22", "2022-23", "2023-24", "2024-25")
@@ -32,6 +35,7 @@ MONTHS = (11, 12, 1, 2, 3, 4)
 EVENTS = {"playoffs": "playoff_prob", "top6": "top6_prob", "conf_finals": "conf_finals_prob",
           "title": "title_prob"}  # fmt: skip
 CONFIGS = {
+    "roster": SimConfig(n_sims=4000, hot=True, roster=True),
     "hot": SimConfig(n_sims=4000, hot=True),
     "cold": SimConfig(n_sims=4000, hot=False),
     "flat": SimConfig(n_sims=4000, flat=True),
@@ -70,7 +74,8 @@ def as_of_dates(season: str) -> list[date]:
 
 def run(history: pd.DataFrame, seasons: tuple[str, ...] = BACKTEST_SEASONS,
         configs: dict[str, SimConfig] | None = None,
-        params: EloParams | None = None, allow_test: bool = False) -> pd.DataFrame:  # fmt: skip
+        params: EloParams | None = None, allow_test: bool = False,
+        rosters: Rosters | None = None) -> pd.DataFrame:  # fmt: skip
     """One row per (config, season, as_of, team) with the chances and what happened."""
     if TEST_SEASON in seasons and not allow_test:
         raise ValueError(f"{TEST_SEASON} is the test season; the backtest never uses it")
@@ -82,7 +87,8 @@ def run(history: pd.DataFrame, seasons: tuple[str, ...] = BACKTEST_SEASONS,
         schedule = history[(history["season"] == season) & (history["season_type"] == "regular")]
         for as_of in as_of_dates(season):
             for name, cfg in configs.items():
-                out = simulate_season(history, schedule, season, as_of, params, cfg)
+                out = simulate_season(history, schedule, season, as_of, params, cfg,
+                                      rosters=rosters)  # fmt: skip
                 out = out.join(truth, on="team_id")
                 rows.append(out.assign(config=name, season=season, as_of=as_of))
     return pd.concat(rows, ignore_index=True)
@@ -102,9 +108,16 @@ def score(preds: pd.DataFrame, by: list[str]) -> pd.DataFrame:
 
 
 def choose(pooled: pd.DataFrame) -> str:
-    """hot or cold, by the pooled Brier score on making the playoffs."""
-    elo = pooled[pooled["config"].isin(["hot", "cold"])]
-    return str(elo.sort_values("playoffs_brier").iloc[0]["config"])
+    """hot or cold, by the pooled Brier score on making the playoffs; then ``roster`` over hot if
+    it's lower on that and on the average of the four events."""
+    p = pooled.set_index("config")
+    best = str(p.loc[["hot", "cold"], "playoffs_brier"].idxmin())
+    if best == "hot" and "roster" in p.index:
+        cols = [f"{e}_brier" for e in EVENTS]
+        new, old = p.loc["roster", cols], p.loc["hot", cols]
+        if new["playoffs_brier"] < old["playoffs_brier"] and new.mean() < old.mean():
+            return "roster"
+    return best
 
 
 def report(preds: pd.DataFrame, path=REPORTS_DIR / "season_sim_validation.md") -> dict:
@@ -136,8 +149,11 @@ def report(preds: pd.DataFrame, path=REPORTS_DIR / "season_sim_validation.md") -
         f"{cfg.n_sims:,} simulations each). {TEST_SEASON} is the test season and isn't used. "
         "Lower is better. **flat** rates every team the same (standings so far plus home court); "
         "**cold** uses today's Elo ratings for every remaining game; **hot** also updates them "
-        "after each simulated game.\n\n"
-        f"Chosen for the daily job: **{chosen}** (lowest pooled Brier on making the playoffs).\n\n"
+        "after each simulated game; **roster** is hot plus a shift for the players each team is "
+        "expected to have (`simulate/roster.py`, fit on 2015-16..2020-21).\n\n"
+        f"Chosen for the daily job: **{chosen}**. Hot against cold by pooled Brier on making the "
+        "playoffs; roster replaces hot only if it's lower on that and on the four events' "
+        "average.\n\n"
         "## Pooled\n\n" + table(pooled, ["config"]) + "\n\n"
         "## By month\n\n" + table(by_month, ["month", "config"]) + "\n\n"
         "## By season\n\n" + table(by_season, ["season", "config"]) + "\n"
@@ -151,13 +167,16 @@ def final_report_path():
     return REPORTS_DIR / f"season_sim_test_{TEST_SEASON}.md"
 
 
-def evaluate_test_season(history: pd.DataFrame, chosen: str, force: bool = False) -> pd.DataFrame:
-    """The one-time look at the test season, with the configuration already chosen."""
+def evaluate_test_season(history: pd.DataFrame, chosen: str, force: bool = False,
+                         rosters: Rosters | None = None) -> pd.DataFrame:  # fmt: skip
+    """The one-time look at the test season, with the configuration already chosen. ``force`` is
+    for a new version (rosters, Phase 23); the earlier one is scored again next to it."""
     path = final_report_path()
     if path.exists() and not force:
         raise RuntimeError(f"{path.name} exists: the test season is evaluated once")
-    configs = {chosen: CONFIGS[chosen], "flat": CONFIGS["flat"]}
-    preds = run(history, (TEST_SEASON,), configs, allow_test=True)
+    names = dict.fromkeys([chosen, "hot", "flat"])
+    configs = {n: CONFIGS[n] for n in names}
+    preds = run(history, (TEST_SEASON,), configs, allow_test=True, rosters=rosters)
     pooled = score(preds, ["config"])
     cols = ["config"] + [f"{e}_brier" for e in EVENTS]
     lines = ["| " + " | ".join(["config"] + [f"{e} (Brier)" for e in EVENTS]) + " |",
@@ -167,9 +186,10 @@ def evaluate_test_season(history: pd.DataFrame, chosen: str, force: bool = False
                                        for v in r) + " |")  # fmt: skip
     path.write_text(
         f"# Season simulator: test season {TEST_SEASON}\n\n"
-        f"Run once, after **{chosen}** was chosen on {', '.join(BACKTEST_SEASONS)}; nothing was "
-        "changed after it. Same protocol as the backtest (the 1st of each month, November to "
-        "April).\n\n" + "\n".join(lines) + "\n"
+        f"Run after **{chosen}** was chosen on {', '.join(BACKTEST_SEASONS)}; nothing was changed "
+        "after it. **hot** was tested first (Phase 16); **roster** (Phase 23) is a new version, so "
+        "this is the season's second look. Same protocol as the backtest (the 1st of "
+        "each month, November to April).\n\n" + "\n".join(lines) + "\n"
     )
     return pooled
 
@@ -180,7 +200,7 @@ POST_EVENTS = {"playoffs": "playoff_prob", "round2": "round2_prob",
                "conf_finals": "conf_finals_prob", "finals": "finals_prob",
                "title": "title_prob"}  # fmt: skip
 POST_STAGES = ("play-in", "round 1", "round 2", "conference finals", "finals")
-POST_CONFIG = SimConfig(n_sims=4000, hot=True)
+POST_CONFIG = SimConfig(n_sims=4000, hot=True, roster=True)
 
 
 def postseason_outcomes(history: pd.DataFrame, season: str) -> pd.DataFrame:
@@ -205,7 +225,8 @@ def postseason_stages(history: pd.DataFrame, season: str) -> dict[str, date]:
 
 
 def run_postseason(history: pd.DataFrame, seasons: tuple[str, ...] = BACKTEST_SEASONS,
-                   params: EloParams | None = None) -> pd.DataFrame:  # fmt: skip
+                   params: EloParams | None = None, rosters: Rosters | None = None,
+                   config: SimConfig = POST_CONFIG) -> pd.DataFrame:  # fmt: skip
     """At the start of each stage, the simulator that follows the real results so far
     (``follows``) next to the odds from before the play-in carried forward (``frozen``)."""
     if TEST_SEASON in seasons:
@@ -218,7 +239,8 @@ def run_postseason(history: pd.DataFrame, seasons: tuple[str, ...] = BACKTEST_SE
         stages = postseason_stages(history, season)
         frozen = None
         for stage, day in stages.items():
-            out = simulate_season(history, schedule, season, day, params, POST_CONFIG)
+            out = simulate_season(history, schedule, season, day, params, config,
+                                  rosters=rosters)  # fmt: skip
             out = out.join(truth, on="team_id").assign(season=season, stage=stage, as_of=day)
             frozen = out if frozen is None else frozen
             rows.append(out.assign(config="follows"))

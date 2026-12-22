@@ -68,9 +68,9 @@ The model beats Elo on log loss, Brier score and AUC, the measures of how good i
 | Rebounds | 1.75 | 1.42 | 1.28 | 81.1% |
 | Assists | 1.27 | 1.01 | 0.94 | 80.0% |
 
-**Playoffs** (2025-26 play-in and playoffs, 91 games): the game model's log loss was 0.636 against Elo's 0.650, with 62.6% of winners right against 60.4%. Player lines stay off in the postseason, because on past playoffs they didn't beat a player's last-10 average for points and assists.
+**Playoffs** (2025-26 play-in and playoffs, 91 games): the game model's log loss was 0.636 against Elo's 0.650, with 62.6% of winners right against 60.4%. Playoff player lines blend the projection with each player's recent games: an average miss of 4.44 points, 1.87 rebounds and 1.24 assists, against 4.81, 1.99 and 1.36 for his last-10 average.
 
-**Season odds** had a mixed 2025-26 test: better than a simpler simulation that knows only the standings and home court for the top six and the conference finals, worse for making the playoffs and the title.
+**Season odds** had a mixed 2025-26 test: better than a simpler simulation that knows only the standings and home court for the top six and the conference finals, worse for making the playoffs and the title. The odds have since started counting who each team is expected to have on the floor, a small gain on 2021-22 to 2024-25 and on 2025-26, where the same two weak spots remain.
 
 ## How it works
 
@@ -100,7 +100,7 @@ flowchart LR
 - **Game model:** starts from Elo's log-odds and learns adjustments from 37 features (rest, travel, availability, lineup strength, the injury report, recent form, home and road records), with a penalty on the adjustments only, so a noisy input can't pull it far from Elo; then Platt calibration. It was picked over logistic regression, LightGBM and an ensemble of the two. Each prediction is split exactly into 13 readable reasons.
 - **Player model:** projected minutes times projected per-minute rates (LightGBM), with quantile models and a conformal correction for the 80% ranges. Players listed Out or Doubtful aren't projected; teammates' expected absences feed the minutes.
 - **Score models:** separate margin and total models, each starting from its baseline (the Elo margin, the league's scoring level) and learning adjustments. Together they give the projected score, with an 80% range on each.
-- **Season simulator:** plays out the remaining schedule 10,000 times from the current Elo ratings (today's games use the published win chances), updating the ratings after each simulated regular-season game, then tiebreakers, the play-in and the best-of-seven bracket. It follows the real results once the postseason begins.
+- **Season simulator:** plays out the remaining schedule 10,000 times from the current Elo ratings (today's games use the published win chances), shifted by the players each team is expected to have, updating the ratings after each simulated regular-season game, then tiebreakers, the play-in and the best-of-seven bracket. It follows the real results once the postseason begins.
 - **Live models:** LightGBM models trained on play-by-play since 2019-20. They start from the published pregame pick and player lines and update with the score, the clock and each player's night.
 - **Advanced stats:** offensive, defensive and net rating, pace, the Four Factors with league ranks, and each player's true shooting, usage and recent scoring, computed on the site from season box scores the pipeline stores, using only games before the day.
 - **In production:** a GitHub Actions job pulls the history from Postgres each morning, adds last night's games from cdn.nba.com box scores, reads the official injury report, predicts today's games and publishes them before tip-off, and re-publishes in the evening with the latest report. On game nights another job follows the live play-by-play and updates games in progress. A weekly job refits the game, player and score models and promotes each refit only if it's no worse than what was published, and a daily monitor opens a GitHub issue if a published model breaks or falls clearly behind its baseline. The website never runs a model; it only reads.

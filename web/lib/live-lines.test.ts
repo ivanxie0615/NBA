@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { foulNote, liveByPlayer, type LivePlayerLines, type LivePlayerRow } from "./live-lines";
+import { foulNote, liveByPlayer, liveLine, type LivePlayerLines, type LivePlayerRow } from "./live-lines";
 import type { PlayerLine } from "./players";
 
 const row = (over: Partial<LivePlayerRow> = {}): LivePlayerRow => ({
@@ -43,6 +43,11 @@ describe("live player lines", () => {
     expect(l.proj.pts).toBe(24.2);
     expect(l.range.reb).toEqual([5, 10]);
     expect(liveByPlayer(null, [line(1)]).size).toBe(0);
+  });
+
+  it("marks a late scratch, and treats older rows as playing", () => {
+    expect(liveLine(row({ out: true })).out).toBe(true);
+    expect(liveLine(row()).out).toBe(false);
   });
 
   it("flags foul trouble", () => {

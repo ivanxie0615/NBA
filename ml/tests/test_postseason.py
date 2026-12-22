@@ -265,3 +265,63 @@ def test_postseason_player_adjustment():
     assert np.allclose(adj["pts"], [15.0 * 34 / 30, 4.0 * 12 / 10])
     assert np.allclose(adj["pts_hi"], [22.0 * 34 / 30 + 1, 9.0 * 12 / 10 + 1])
     assert (adj["pts_lo"] >= 0).all() and (adj["reb_lo"] <= adj["reb"]).all()
+
+
+def _blend_rows(n=600, seed=3):
+    rng = np.random.default_rng(seed)
+    r = pd.DataFrame({c: rng.uniform(5, 40, n) for c in ("min_l3", "min_l5", "min_l10", "min_ewm")})
+    r["start_rate_l3"] = rng.uniform(0, 1, n)
+    champ = pd.DataFrame({"minutes": r["min_l10"] + rng.normal(0, 2, n)})
+    r["minutes"] = (r["min_l5"] + rng.normal(0, 3, n)).clip(1, 48)
+    for s, k in (("pts", 0.5), ("reb", 0.2), ("ast", 0.12)):
+        r[f"{s}_l10"] = r["min_l10"] * k
+        champ[s] = champ["minutes"] * k + rng.normal(0, 0.5, n)
+        champ[f"{s}_lo"], champ[f"{s}_hi"] = champ[s] * 0.5, champ[s] * 1.5
+        r[s] = (0.7 * champ[s] + 0.3 * r[f"{s}_l10"] + rng.normal(0, 1, n)).clip(0)
+    return r, champ
+
+
+def test_postseason_blend_learns_the_mix_and_keeps_ranges_in_order():
+    from tipoff.models.postseason_players import PostseasonBlend
+
+    rows, champ = _blend_rows()
+    blend = PostseasonBlend.fit(pd.concat([rows, champ.add_prefix("champ_")], axis=1))
+    out = blend.apply(rows, champ)
+    assert (out["minutes"] <= 48).all()
+    for s in ("pts", "reb", "ast"):
+        assert (out[f"{s}_lo"] <= out[s]).all() and (out[s] <= out[f"{s}_hi"]).all()
+        assert (out[f"{s}_lo"] >= 0).all()
+        inside = ((rows[s] >= out[f"{s}_lo"]) & (rows[s] <= out[f"{s}_hi"])).mean()
+        assert 0.75 < inside < 0.85
+    err = (out["pts"] - rows["pts"]).abs().mean()
+    assert err < (rows["pts_l10"] - rows["pts"]).abs().mean()
+    # the config round-trips as plain numbers
+    again = PostseasonBlend(json.loads(json.dumps(blend.fits))).apply(rows, champ)
+    pd.testing.assert_frame_equal(out, again)
+
+
+def test_a_season_is_projected_from_earlier_postseasons_only():
+    from tipoff.models.postseason_players import _one_season
+
+    frames = []
+    for i, s in enumerate(("2016-17", "2017-18", "2018-19", "2019-20")):
+        rows, champ = _blend_rows(seed=i)
+        frames.append(pd.concat([rows, champ.add_prefix("champ_")], axis=1).assign(season=s))
+    raw = pd.concat(frames, ignore_index=True)
+    changed = raw.copy()
+    late = changed["season"] >= "2018-19"
+    changed.loc[late, ["minutes", "pts", "reb", "ast"]] += 20
+    a, b = (_one_season(x, "2018-19")["blend"] for x in (raw, changed))
+    pred = ["minutes", "pts", "pts_lo", "pts_hi", "reb", "ast"]
+    pd.testing.assert_frame_equal(a[pred], b[pred])
+
+
+def test_no_postseason_lines_until_the_blend_is_adopted(tmp_path, monkeypatch):
+    from tipoff.models import postseason_players as pp
+
+    monkeypatch.setattr(pp, "CONFIG_PATH", tmp_path / "c.json")
+    assert pp.load_blend() is None
+    (tmp_path / "c.json").write_text(json.dumps({"show": False, "fits": {}}))
+    assert pp.load_blend() is None
+    (tmp_path / "c.json").write_text(json.dumps({"show": True, "fits": {}}))
+    assert pp.load_blend() is not None

@@ -523,7 +523,23 @@ Notes:
 - The one-time 2025-26 test (2026-12-15, `ml/reports/test_live_player_2025-26.md`, marker `.json`; 19,358 player-games): projected final 3.23 points, 1.28 rebounds, 0.94 assists off on average, against 4.37 / 1.75 / 1.27 for the pregame projection alone and 3.57 / 1.42 / 1.01 for so far plus rate. Ahead of both in every quarter and in overtime; fourth quarter 1.48 points against 2.21. Ranges 80.8%, 81.1%, 80.0%.
 - Champion `tipoff-live-player` v1 (`live-player-v1`, fit on 2019-20..2025-26; range scale points x0.86, rebounds x0.70, assists x0.60 from 2025-26 held out).
 - Checked on dev with a real game's play-by-play cut at Q3 6:04 (the game marked live for the check, then put back): the tables, the on-floor dot and the polling route work, and the live table fits a 375px phone without scrolling.
-- Known gap: a projected player who is ruled out late still shows a projected final; the play-by-play never says a player is out.
+- Known gap (closed in Phase 23): a projected player who is ruled out late still shows a projected final; the play-by-play never says a player is out.
 - Deployed 2026-12-15 (migration `0009` on prod, CI green, `live-player-v1` pushed to `pipeline_state`). The game-night run already going that night had loaded its models before the push, so it wrote no player lines; the first live lines on prod come from the next scheduled run (2026-12-16). Not yet seen on prod.
+
+## Phase 23: Smaller gaps
+Three known gaps closed (the user's request, 2026-12-21): playoff player lines, late scratches, and season odds that knew nothing about who is out.
+
+- [x] Late scratches: the game-night job reads the box score's inactive list after tip-off; the live table shows the player as Out
+- [x] Playoff player lines: a blend that beats the last-10 average on every target on past postseasons, then the one-time 2025-26 test; `predict`, the backfill command and the game page cover play-in and playoff games
+- [x] Season odds: expected rosters in every remaining game (`simulate/roster.py`), adopted on the 2021-22..2024-25 backtest
+- [x] Docs (ML_PLAN 6b, 6d, 6f; the site's docs pages; README; CLAUDE.md)
+- [ ] Prod: push, then `tipoff backfill --what odds --target prod` and `tipoff backfill --what postseason-players --target prod`
+- [x] Season odds with rosters scored on 2025-26 (`tipoff simulate --test --force-retest`, the user's decision, 2026-12-22): better than the version without them on three of four events, slightly worse on the title, still behind the standings alone on making the playoffs and the title
+
+Notes:
+- The season-odds gain is small and uneven (better in two of four seasons, slightly worse on the conference finals). It sees games missed, not diagnoses.
+- Live player lines stay regular season only: a playoff game keeps its pregame lines while it's on.
+- No migration: `out` is a key in the live lines' JSON, and playoff lines use the same tables.
+
 ## Later ideas
 - (none yet)

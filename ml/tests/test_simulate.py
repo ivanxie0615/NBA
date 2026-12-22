@@ -11,6 +11,8 @@ import pytest
 
 from tipoff.features.elo import EloParams
 from tipoff.simulate import bracket
+from tipoff.simulate.backtest import choose
+from tipoff.simulate.roster import RosterParams, Rosters
 from tipoff.simulate.season import League, SimConfig, simulate_season
 from tipoff.simulate.tiebreak import break_tie, rank
 
@@ -273,3 +275,83 @@ def test_season_odds_follow_a_finished_series(league_games):
     out = _sim(history, as_of=date(2026, 6, 1)).set_index("team_id")
     assert out.loc[five, "round2_prob"] == 1.0 and out.loc[four, "round2_prob"] == 0.0
     assert out.loc[four, "playoff_prob"] == 1.0
+
+
+# --- Phase 23: the expected roster -------------------------------------------------------------
+
+PLAY = [[0.9] * 6, [0.5] * 6, [0.4] * 6, [0.3] * 6, [0.2] * 6, [0.0] * 6]
+ROSTER = RosterParams(points=5.0, half_life=60.0, play=PLAY)
+
+
+def _players(games: pd.DataFrame, star_team: int, star_until: pd.Timestamp) -> pd.DataFrame:
+    """Eight average players a side; ``star_team`` also has a star who last plays before
+    ``star_until``."""
+    rows = []
+    for g in games.itertuples():
+        for t in (g.home_team_id, g.away_team_id):
+            for i in range(8):
+                rows.append((g, t, t * 10 + i, 27, 10))
+            if t == star_team and g.game_date < star_until:
+                rows.append((g, t, 1, 36, 40))
+    zero = dict.fromkeys(["fgm", "fga", "fta", "ftm", "oreb", "dreb", "stl", "ast", "blk", "pf",
+                          "tov"], 0)  # fmt: skip
+    return pd.DataFrame([{"game_id": g.game_id, "season": g.season, "season_type": "regular",
+                          "game_date": g.game_date, "team_id": t, "player_id": p, "minutes": m,
+                          **zero, "pts": pts} for g, t, p, m, pts in rows])  # fmt: skip
+
+
+def test_a_star_who_is_out_lowers_his_teams_rest_of_season(league_games):
+    as_of, team = date(2025, 12, 20), League.load().team_ids[0]
+    cfg = SimConfig(n_sims=400, season_games=58, roster=True)
+
+    def run(until):
+        r = Rosters(_players(league_games, team, pd.Timestamp(until)), PARAMS.carryover)
+        gap = r.gaps(SEASON, as_of, ROSTER.half_life, ROSTER.play)[team]
+        out = _sim(league_games, as_of, cfg, rosters=r, roster_params=ROSTER)
+        return gap, out.set_index("team_id").loc[team, "wins_mean"], out
+
+    healthy, wins_healthy, _ = run("2026-06-01")
+    gone, wins_gone, out = run("2025-11-05")
+    assert (gone < healthy - 5).all() and wins_gone < wins_healthy - 1
+    assert out.attrs["method"] == "elo-hot-roster-v2"
+
+
+def test_rosters_never_see_the_future(league_games):
+    as_of, team = date(2025, 12, 20), League.load().team_ids[0]
+    pg = _players(league_games, team, pd.Timestamp("2026-06-01"))
+    cut = pg[pg["game_date"] < pd.Timestamp(as_of)]
+    full, early = (Rosters(x, PARAMS.carryover).gaps(SEASON, as_of, 60.0, PLAY) for x in (pg, cut))
+    assert full.keys() == early.keys()
+    for t in full:
+        np.testing.assert_allclose(full[t], early[t])
+
+
+def test_a_traded_player_moves_with_his_first_game(league_games):
+    a, b = League.load().team_ids[:2]
+    pg = _players(league_games, a, pd.Timestamp("2026-06-01"))
+    moved = (pg["player_id"] == 1) & (pg["game_date"] >= pd.Timestamp("2025-12-01"))
+    pg = pg[~moved]
+    first = pg[(pg["team_id"] == b) & (pg["game_date"] >= pd.Timestamp("2025-12-01"))]
+    star = first.sort_values("game_date").iloc[[0]].assign(player_id=1, minutes=36, pts=40)
+    r = Rosters(pd.concat([pg, star]), PARAMS.carryover).roster(SEASON, date(2025, 12, 20))
+    assert r.loc[r["player_id"] == 1, "team_id"].tolist() == [b]
+
+
+def test_without_rosters_the_odds_run_on_elo(league_games):
+    out = _sim(league_games, config=SimConfig(n_sims=400, season_games=58, roster=True))
+    assert out.attrs["method"] == "elo-hot-v1"
+    assert out["wins_mean"].tolist() == _sim(league_games)["wins_mean"].tolist()
+
+
+def test_roster_is_chosen_only_when_it_beats_hot_on_both_counts():
+    def pooled(playoffs, title):
+        base = {"top6_brier": 0.1, "conf_finals_brier": 0.1}
+        return pd.DataFrame([
+            {"config": "hot", "playoffs_brier": 0.11, "title_brier": 0.03, **base},
+            {"config": "cold", "playoffs_brier": 0.12, "title_brier": 0.03, **base},
+            {"config": "roster", "playoffs_brier": playoffs, "title_brier": title, **base},
+        ])  # fmt: skip
+
+    assert choose(pooled(0.10, 0.03)) == "roster"
+    assert choose(pooled(0.10, 0.05)) == "hot"  # better on the playoffs, worse overall
+    assert choose(pooled(0.115, 0.01)) == "hot"

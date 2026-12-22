@@ -82,6 +82,8 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
           ? `${shortDate(game.gameDate)} · Postponed`
           : `${shortDate(game.gameDate)} · ${tipoffET(game.tipoffUtc) ?? "Time TBD"}`;
   const elo = game.prediction?.eloHomeWinProb ?? null;
+  // Live lines cover the regular season; a playoff game keeps its pregame ones while it's on.
+  const liveLines = game.status === "live" && !game.series;
 
   return (
     <article className="breakdown">
@@ -211,21 +213,19 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
         <h2 id="players" className="eyebrow">
           {game.status === "final"
             ? "Player lines: projected and real"
-            : game.status === "live"
+            : liveLines
               ? "Player lines: live"
               : "Projected player lines"}
         </h2>
         {game.players.home.length + game.players.away.length === 0 ? (
           <p className="breakdown__muted">
-            {game.series
-              ? POSTSEASON_PLAYERS_NOTE
-              : game.status === "scheduled"
-                ? "Projected lines are published with the prediction, around 9 AM ET on game day."
-                : "No player lines were projected before this game."}
+            {game.status === "scheduled"
+              ? "Projected lines are published with the prediction, around 9 AM ET on game day."
+              : "No player lines were projected before this game."}
           </p>
         ) : (
           <>
-            {game.status === "live" ? (
+            {liveLines ? (
               <LivePlayerTables
                 gameId={game.gameId}
                 players={game.players}
@@ -253,9 +253,10 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
               </div>
             )}
             <p className="breakdown__muted breakdown__small">
-              {game.status === "live"
+              {liveLines
                 ? "Live: each number is the line so far; under it, the projected final and its 80% range, updated about every 30 seconds from the play-by-play. ● on the floor. "
                 : ""}
+              {game.series && `${POSTSEASON_PLAYERS_NOTE} `}
               Each team&apos;s 8 players with the most projected minutes. Projections assume he plays; under each
               number is its 80% range, which should hold the real number 8 times in 10.
               {game.status === "final" && " Real numbers are marked ✓ inside the range, ✗ outside."}{" "}

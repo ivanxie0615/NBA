@@ -14,6 +14,18 @@ home-court edge.
 Today's games are the exception: they use the model's published chances, which do know the injury
 report and the lineups.
 
+## Who's expected to play
+
+A rating describes the games a team has played, with whoever played them. So each remaining game's
+ratings are shifted by how the players a team is expected to have compare with the ones its rating
+was earned with. Each player counts by his recent minutes and his Game Score per minute, and by the
+chance he plays, which depends on how many games he's missed: someone who sat out last night will
+probably be back soon, someone who's missed twenty probably won't. The chances come from the
+2015-16 to 2020-21 seasons.
+
+A star who has been out for a month pulls his team down for weeks ahead, not only tonight, and less
+so the further away the game is. A traded player counts for his new team from his first game there.
+
 ## Hot ratings
 
 Ratings move during each simulated season. After every simulated game both teams' ratings get the
@@ -66,28 +78,36 @@ updating them inside a simulated season.
 |---|---|---|---|---|
 | Flat (standings only) | 0.122 | 0.115 | 0.106 | 0.031 |
 | Cold Elo | 0.117 | 0.121 | 0.110 | 0.024 |
-| **Hot Elo (used)** | **0.111** | **0.112** | **0.106** | 0.025 |
+| Hot Elo | 0.111 | 0.112 | **0.106** | 0.025 |
+| **Hot Elo with rosters (used)** | **0.110** | **0.111** | 0.107 | **0.024** |
 
-Hot Elo was chosen on these seasons. The gain over the standings is largest early in the season (in
+The rosters were added in December 2026. They had to beat hot Elo on making the playoffs and on the
+average of the four columns, and they did, but only just: better in two of the four seasons, a
+little worse in the other two, and slightly worse on the conference finals.
+
+Hot Elo was chosen on these seasons. Its gain over the standings is largest early in the season (in
 November, 0.192 against 0.227 on making the playoffs) and shrinks as the standings fill in.
 
-The 2025-26 season was held out and scored once, after the choice:
+The 2025-26 season was held out. It was scored once after hot Elo was chosen, and once more when
+rosters were added:
 
 | | Made the playoffs | Top six | Conference finals | Title |
 |---|---|---|---|---|
 | Flat (standings only) | **0.102** | 0.092 | 0.099 | **0.031** |
-| Hot Elo | 0.116 | **0.082** | **0.077** | 0.036 |
+| Hot Elo | 0.116 | 0.082 | 0.077 | 0.036 |
+| **Hot Elo with rosters (used)** | 0.111 | **0.078** | **0.077** | 0.037 |
 
 It's a mixed result, and it stays here as it came out: better on the top six and the conference
-finals, worse than the standings alone on making the playoffs and on the title. With one champion
+finals, worse than the standings alone on making the playoffs and on the title. Rosters helped on
+the first three columns and were slightly worse on the title. With one champion
 per season, the title column is one data point per season; it moves a lot from year to year.
 
 ## What it doesn't know
 
-- **Injuries after today.** A star who's out for two months counts as healthy in every game after
-  today, until his team's rating catches up with the results.
-- **Trades and signings.** A team that adds a star at the deadline is the same team until it starts
-  winning.
+- **How long an injury lasts.** It sees how many games a player has missed, not the diagnosis. A star
+  hurt last night looks likely to be back soon, even if he's out for the season, and one due back
+  tomorrow after two months still looks unlikely to play.
+- **Trades and signings before the first game.** A new player counts once he's played for the team.
 - **Rest and tanking.** Teams that rest players late in the season, or stop trying, look like their
   rating says.
 - **Exact tiebreakers.** The rules above are close to the NBA's, not the same, so a seed that comes

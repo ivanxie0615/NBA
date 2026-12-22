@@ -368,17 +368,21 @@ def evaluate(
         return
 
     if postseason and player:
-        if test:
-            raise typer.BadParameter("no postseason player test yet: validate first",
-                                     param_hint="--test")  # fmt: skip
         from tipoff.models import postseason_players as pplayers
 
+        if test:
+            try:
+                res = pplayers.final_test(force=force_retest)
+            except TestAlreadyRunError as e:
+                raise typer.BadParameter(str(e), param_hint="--test") from e
+            for name in ("champion", "blend"):
+                typer.echo(f"{name}: " + ", ".join(f"{k} {v:.3f}" for k, v in res[name].items()))
+            typer.echo(f"bootstrap 95%: {res['bootstrap_95']}")
+            return
         res = pplayers.validate()
-        for name in ("plain", "minutes", "widened", "chosen"):
+        for name in ("champion", "minutes", "blend", "last10_scaled"):
             typer.echo(f"{name}: " + ", ".join(f"{k} {v:.3f}" for k, v in res[name].items()))
-        c = res["choice"]
-        typer.echo(f"minutes adopted: {c['minutes_adopted']}, ranges: {c['postseason_ranges']}, "
-                   f"show: {c['show']}")  # fmt: skip
+        typer.echo(f"show: {res['choice']['show']}")
         return
 
     if postseason and score:
@@ -643,6 +647,7 @@ class BackfillWhat(StrEnum):
     games = "games"
     postseason = "postseason"
     postseason_scores = "postseason-scores"
+    postseason_players = "postseason-players"
     players = "players"
     odds = "odds"
     scores = "scores"
@@ -739,6 +744,21 @@ def backfill(
         typer.echo(f"backfill: {sres.written} projected scores ({version}) "
                    f"written to {target.value}")  # fmt: skip
         return
+    if what is BackfillWhat.postseason_players:
+        from tipoff.models.train_player import load_player_champion
+        from tipoff.predict.players import backfill_postseason_projections, save
+        from tipoff.publish.players import publish_projections
+
+        version = load_player_champion()[1]["model_version"] + "-post-wf"
+        proj = backfill_postseason_projections((seasons or "2025-26").split(","), version)
+        if proj.empty:
+            typer.echo("backfill: no finished postseason games")
+            return
+        save(proj, "backfill_postseason")
+        res = publish_projections(engine, proj)
+        typer.echo(f"backfill: {res.written} postseason player lines for {res.games} games "
+                   f"({version}) written to {target.value}")  # fmt: skip
+        return
     if what is BackfillWhat.players:
         from tipoff.models.train_player import load_player_champion
         from tipoff.predict.players import backfill_projections, save
@@ -792,13 +812,14 @@ def simulate(
     if backtest or test:
         _simulate_eval(backtest, test, force_retest)
         return
+    from dataclasses import replace
+
     from tipoff.db import get_engine
-    from tipoff.publish.odds import load_inputs, publish_odds, simulate_day
-    from tipoff.simulate.season import SimConfig
+    from tipoff.publish.odds import DAILY, load_inputs, publish_odds, simulate_day
 
     day = _day(date_)
     engine = get_engine(target.value)
-    out = simulate_day(engine, day, load_inputs(), SimConfig(n_sims=sims))
+    out = simulate_day(engine, day, load_inputs(), replace(DAILY, n_sims=sims))
     n = publish_odds(engine, out)
     a = out.attrs
     top = out.sort_values("title_prob", ascending=False).iloc[0]
@@ -813,14 +834,22 @@ def _simulate_eval(backtest: bool, test: bool, force_retest: bool) -> None:
     import pandas as pd
 
     from tipoff.config import STAGED_DIR
+    from tipoff.features.elo import EloParams
     from tipoff.models.train_baselines import setup_mlflow
+    from tipoff.publish.odds import DAILY
     from tipoff.simulate import backtest as bt
-    from tipoff.simulate.season import SimConfig
+    from tipoff.simulate import roster
 
     history = pd.read_parquet(STAGED_DIR / "games.parquet")
-    chosen = "hot" if SimConfig().hot else "cold"
+    players = pd.read_parquet(STAGED_DIR / "player_games.parquet")
+    rosters = roster.Rosters(players, EloParams.load().carryover)
+    chosen = "roster" if DAILY.roster else "hot"
     if backtest:
-        preds = bt.run(history)
+        fit_on = roster.FIT_SEASONS
+        params, info = roster.fit(history[history["season"] <= fit_on[-1]],
+                                  players[players["season"] <= fit_on[-1]])  # fmt: skip
+        roster.save(params, info)
+        preds = bt.run(history, rosters=rosters)
         res = bt.report(preds)
         chosen = res["chosen"]
         setup_mlflow()
@@ -834,7 +863,7 @@ def _simulate_eval(backtest: bool, test: bool, force_retest: bool) -> None:
         typer.echo(f"backtest: chosen {chosen}; report in ml/reports/season_sim_validation.md\n"
                    + res["pooled"].round(4).to_string(index=False))  # fmt: skip
     if backtest:
-        table = bt.postseason_report(bt.run_postseason(history))
+        table = bt.postseason_report(bt.run_postseason(history, rosters=rosters))
         setup_mlflow()
         with mlflow.start_run(run_name="season sim backtest: postseason"):
             mlflow.set_tags({"kind": "season-sim", "phase": "19"})
@@ -848,7 +877,15 @@ def _simulate_eval(backtest: bool, test: bool, force_retest: bool) -> None:
         typer.echo("postseason: report in ml/reports/season_sim_postseason.md\n"
                    + table.round(4).to_string(index=False))  # fmt: skip
     if test:
-        pooled = bt.evaluate_test_season(history, chosen, force=force_retest)
+        pooled = bt.evaluate_test_season(history, chosen, force=force_retest,
+                                         rosters=rosters)  # fmt: skip
+        setup_mlflow()
+        for name, row in pooled.set_index("config").iterrows():
+            with mlflow.start_run(run_name=f"season sim test {TEST_SEASON}: {name}"):
+                mlflow.set_tags({"kind": "test", "phase": "23"})
+                mlflow.log_params({"config": name, "n_sims": bt.CONFIGS[name].n_sims,
+                                   "seasons": TEST_SEASON, "chosen": name == chosen})  # fmt: skip
+                mlflow.log_metrics({k: float(v) for k, v in row.items()})
         typer.echo(f"test {TEST_SEASON}:\n" + pooled.round(4).to_string(index=False))
 
 

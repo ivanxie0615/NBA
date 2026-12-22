@@ -13,6 +13,8 @@ export interface LivePlayerRow {
   minutes: number;
   pf: number;
   onFloor: boolean;
+  /** Not dressed tonight (a late scratch), from the box score. Missing on rows from before it. */
+  out?: boolean;
   pts: number;
   reb: number;
   ast: number;
@@ -41,6 +43,7 @@ export interface LiveLine {
   minutes: number;
   pf: number;
   onFloor: boolean;
+  out: boolean;
   now: Record<Stat, number>;
   proj: Record<Stat, number>;
   range: Record<Stat, [number, number]>;
@@ -60,7 +63,7 @@ export function liveLine(r: LivePlayerRow): LiveLine {
     proj[s] = r[`proj${k}`];
     range[s] = [r[`proj${k}Lo`], r[`proj${k}Hi`]];
   }
-  return { minutes: r.minutes, pf: r.pf, onFloor: r.onFloor, now, proj, range };
+  return { minutes: r.minutes, pf: r.pf, onFloor: r.onFloor, out: r.out ?? false, now, proj, range };
 }
 
 /** Live numbers by player id, for the projected players on the page (others are ignored). */

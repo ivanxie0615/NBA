@@ -3,6 +3,9 @@
 Candidates are the players who appeared in their team's previous game (``projection_candidates``);
 they go through the same feature code as training. Each team's top ``TOP_N`` in-scope players by
 projected minutes are kept. Projections mean "if he plays".
+
+Play-in and playoff games (Phase 23) go through the postseason blend on top of the champion
+(``models/postseason_players.py``), with playoff appearances in every player's recent games.
 """
 
 from __future__ import annotations
@@ -76,6 +79,7 @@ def _rows_for_publish(top: pd.DataFrame, sched: pd.DataFrame, info: dict[str, An
     return pd.DataFrame({
         "game_id": top["game_id"].to_numpy(),
         "season": g["season"].to_numpy(),
+        "season_type": g["season_type"].to_numpy(),
         "game_date": pd.to_datetime(g["game_date"]).dt.date.to_numpy(),
         "tipoff_utc": g["tipoff_utc"].to_numpy() if "tipoff_utc" in g else pd.NaT,
         "home_team_id": g["home_team_id"].to_numpy(),
@@ -98,32 +102,45 @@ def _rows_for_publish(top: pd.DataFrame, sched: pd.DataFrame, info: dict[str, An
 def project_date(
     day: date, model_source: str = "mlflow", engine=None, injuries: pd.DataFrame | None = None
 ) -> pd.DataFrame:
-    """Projections for the players in ``day``'s unplayed regular-season games. With the injury
+    """Projections for the players in ``day``'s unplayed games (a postseason day only while the
+    postseason blend is adopted). With the injury
     report (``injuries``, as for ``predict_date``), players listed Out or Doubtful aren't
     projected, players back from an injury are, and each row carries the player's status."""
-    from tipoff.predict.run import scheduled_games
+    from tipoff.models.postseason_players import POST_TYPES, load_blend
+    from tipoff.predict.run import drop_decided_series, scheduled_games
 
-    sched = scheduled_games(day)
+    blend = load_blend()
+    sched = scheduled_games(day, postseason=blend is not None)
     if sched.empty:
         return pd.DataFrame()
     staged = {n: pd.read_parquet(STAGED_DIR / f"{n}.parquet")
               for n in ("games", "team_games", "player_games")}  # fmt: skip
     played_ids = set(staged["games"]["game_id"])
-    sched = sched[~sched["game_id"].isin(played_ids)]
+    sched = drop_decided_series(sched[~sched["game_id"].isin(played_ids)], staged["games"])
     if sched.empty:
         return pd.DataFrame()
+    # The regular season and the postseason never share a day.
+    post = bool((sched["season_type"] != "regular").any())
+    types = POST_TYPES if post else ("regular",)
     before = staged["player_games"][staged["player_games"]["game_date"] < pd.Timestamp(day)]
-    cand = projection_candidates(sched, before, injuries)
+    cand = projection_candidates(sched, before, injuries, types)
     tables = build_tables(staged["games"], staged["team_games"], staged["player_games"],
                           upcoming=sched[UPCOMING_COLS], elo_params=EloParams.load(),
                           injuries=injuries)  # fmt: skip
-    feats = build_player_features(tables, staged["team_games"], staged["player_games"], cand)
+    feats = build_player_features(tables, staged["team_games"], staged["player_games"], cand,
+                                  season_types=types)  # fmt: skip
     digest = player_features_hash(feats)
     rows = feats[(feats["game_date"] == pd.Timestamp(day)) & ~feats["played"] & feats["in_scope"]]
     if rows.empty:
         return pd.DataFrame()
     model, info = load_player_model(model_source, engine)
-    top = top_players(rows, model.predict(rows))
+    if post:
+        rows = rows.assign(season_progress=rows["season_progress"].clip(upper=1.0))
+        pred = blend.apply(rows, model.predict(rows))
+        info = {**info, "model_version": f"{info['model_version']}-post"}
+    else:
+        pred = model.predict(rows)
+    top = top_players(rows, pred)
     out = _rows_for_publish(top, sched, info, digest, "live")
     out["injury_status"] = injury_status(out, injuries, day)
     (PREDICTIONS_DIR / "players").mkdir(parents=True, exist_ok=True)
@@ -170,6 +187,34 @@ def backfill_projections(seasons: list[str], model_version: str, widen: dict[str
                     rows[f"actual_{c}"] = top[c].to_numpy()
                 out.append(rows)
             week_start = week_end
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
+def backfill_postseason_projections(seasons: list[str], model_version: str) -> pd.DataFrame:
+    """Finished postseasons' lines: the champion recipe fit on every regular-season player-game
+    through the season, then the postseason blend (fit on 2016-17..2024-25, so only later seasons
+    are allowed). Rows carry the actual lines and ``data_cutoff``."""
+    from tipoff.models.postseason import VALID_SEASONS
+    from tipoff.models.postseason_players import season_blend
+
+    games = pd.read_parquet(STAGED_DIR / "games.parquet")
+    generated_at = datetime.now(UTC)
+    info = {"model_version": model_version, "run_id": None, "trained_at": generated_at,
+            "trained_through": "that season"}  # fmt: skip
+    out = []
+    for season in seasons:
+        if season <= VALID_SEASONS[-1]:
+            raise ValueError(f"the postseason blend was fit on {season}")
+        now = games[games["season"] == season]
+        if not now["season_type"].isin(["playin", "playoffs"]).any():
+            continue
+        feats, pred = season_blend(season)
+        top = top_players(feats, pred)
+        rows = _rows_for_publish(top, games, info, "postseason", "backfill")
+        rows["data_cutoff"] = now.loc[now["season_type"] == "regular", "game_date"].max().date()
+        for c in ("minutes", *STATS):
+            rows[f"actual_{c}"] = top[c].to_numpy()
+        out.append(rows)
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 

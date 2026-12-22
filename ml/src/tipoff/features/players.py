@@ -95,17 +95,20 @@ RETURN_LOOKBACK_GAMES = 10
 
 
 def projection_candidates(
-    day_games: pd.DataFrame, player_games: pd.DataFrame, injuries: pd.DataFrame | None = None
-) -> pd.DataFrame:
-    """Players expected to play in scheduled games: those whose most recent regular-season
-    appearance (before the games' date) was their team's previous game. ``player_games`` must hold
-    only games before that date. Returns game_id, game_date, team_id, player_id, player_name.
+    day_games: pd.DataFrame, player_games: pd.DataFrame, injuries: pd.DataFrame | None = None,
+    season_types: tuple[str, ...] = ("regular",),
+) -> pd.DataFrame:  # fmt: skip
+    """Players expected to play in scheduled games: those whose most recent appearance (regular
+    season unless ``season_types`` says otherwise, before the games' date) was their team's previous
+    game. ``player_games`` must hold only games before that date. Returns game_id, game_date,
+    team_id, player_id, player_name.
 
     With the day's injury report (one snapshot of the staged table): players listed Out or
     Doubtful are dropped, and players listed as likely to play who appeared for the team in its
     last ``RETURN_LOOKBACK_GAMES`` games but missed the previous one (back from an injury) are
     added."""
-    pg = player_games[(player_games["season_type"] == "regular") & (player_games["minutes"] > 0)]
+    pg = player_games[player_games["season_type"].isin(season_types)]
+    pg = pg[pg["minutes"] > 0]
     order = pg.sort_values(["game_date", "game_id"])
     last = order.groupby("player_id").tail(1)[["player_id", "player_name", "team_id", "game_id"]]
     team_games = pg[["game_id", "team_id", "game_date"]].drop_duplicates()

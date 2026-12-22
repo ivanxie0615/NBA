@@ -40,6 +40,13 @@ function Mark({ line, stat }: { line: PlayerLine; stat: (typeof STATS)[number] }
 
 /** Live: on the floor now, and foul trouble. */
 function LiveStatus({ live }: { live: LiveLine }) {
+  if (live.out) {
+    return (
+      <span className="player-status" title="Not dressed for this game">
+        Out
+      </span>
+    );
+  }
   const fouls = foulNote(live.pf);
   return (
     <>
@@ -178,6 +185,22 @@ function LiveTable({
         <tbody>
           {lines.map((line) => {
             const l = live.get(line.playerId);
+            if (l?.out) {
+              return (
+                <tr key={line.playerId} data-dnp>
+                  <th scope="row">
+                    <span>{line.name}</span>
+                    <LiveStatus live={l} />
+                  </th>
+                  {["min", ...STATS].map((s) => (
+                    <td key={s} className="tabular">
+                      <span aria-hidden>—</span>
+                      <span className="sr-only">not playing</span>
+                    </td>
+                  ))}
+                </tr>
+              );
+            }
             return (
               <tr key={line.playerId} data-off={(l && !l.onFloor) || undefined}>
                 <th scope="row">

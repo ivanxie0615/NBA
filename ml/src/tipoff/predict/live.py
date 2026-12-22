@@ -22,11 +22,12 @@ import pandas as pd
 from sqlalchemy import Engine, MetaData, Table, select, text, update
 
 from tipoff.db import tables, upsert
+from tipoff.ingest.cdn_box import BOX_URL
 from tipoff.ingest.http import PermanentHTTPError, TransientHTTPError, get_cdn_json
 from tipoff.ingest.nba_cdn import SCOREBOARD_URL, parse_scoreboard
 from tipoff.ingest.pbp import PBP_URL, parse_pbp
+from tipoff.predict.live_players import inactive_players, write_lines
 from tipoff.predict.live_players import lines as live_lines
-from tipoff.predict.live_players import write_lines
 
 log = logging.getLogger(__name__)
 
@@ -155,6 +156,7 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
     start = clock()
     deadline = start + budget
     seen: dict[str, int] = {}  # game -> last play written
+    inactive: dict[str, set[int]] = {}  # game -> players not dressed, read once after tip-off
     while True:
         try:
             board = parse_scoreboard(fetch(SCOREBOARD_URL))
@@ -192,9 +194,18 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
                 run.finished.add(g.game_id)
             charts[g.game_id] = chart(rows, picks[g.game_id], model, home_won)
             if g.game_id in projections:
+                if g.game_id not in inactive:
+                    scratched = _inactive(fetch, g.game_id)
+                    if scratched is not None:
+                        inactive[g.game_id] = scratched
                 try:
                     player_lines[g.game_id] = live_lines(
-                        doc, projections[g.game_id], int(g.home_team_id), player_model, final
+                        doc,
+                        projections[g.game_id],
+                        int(g.home_team_id),
+                        player_model,
+                        final,
+                        inactive.get(g.game_id),
                     )
                 except Exception:
                     log.exception("player lines for %s", g.game_id)
@@ -224,6 +235,18 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
             run.handoff = True
             return run
         sleep(interval)
+
+
+def _inactive(fetch: Callable[[str], dict], game_id: str) -> set[int] | None:
+    """Who isn't dressed, from the game's box score. None (try again with the next update) when it
+    isn't up yet or can't be read: the lines are written either way."""
+    try:
+        return inactive_players(fetch(BOX_URL.format(game_id=game_id)))
+    except (PermanentHTTPError, TransientHTTPError):
+        return None
+    except Exception:
+        log.exception("inactive players for %s", game_id)
+        return None
 
 
 def _projections(engine: Engine, todo: pd.DataFrame) -> dict[str, pd.DataFrame]:

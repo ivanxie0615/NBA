@@ -8,6 +8,9 @@ seeing the future (``tests/test_simulate.py`` checks this).
   the tuned ``EloParams``).
 - **Game probabilities:** Elo, except where ``overrides`` gives one (the daily job passes the
   model's published probabilities for today's games, which know about injuries and lineups).
+- **Roster shift** (``SimConfig.roster``, given ``rosters``): Elo points for the players each team
+  is expected to have in its next games against the ones its rating was earned with
+  (``roster.py``: long absences, returns, trades).
 - **Hot simulation** (``SimConfig.hot``): after each simulated result both teams' ratings move by
   the Elo update with the average margin-of-victory multiplier, so a team that gets hot in one
   simulated season stays hot in it. This carries the uncertainty in the ratings themselves.
@@ -24,7 +27,7 @@ seeing the future (``tests/test_simulate.py`` checks this).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 import numpy as np
@@ -38,11 +41,13 @@ from tipoff.features.elo import (
     season_home_adv,
 )
 from tipoff.simulate import bracket, tiebreak
+from tipoff.simulate.roster import RosterParams, Rosters, ahead_group, shifts
 from tipoff.teams import load_teams
 
 SEASON_GAMES = 82
 REGULAR_PREFIX = "002"  # the Cup final (006) and the postseason don't count
 N_SEEDS = 15
+POSTSEASON_AHEAD = 4  # games past the last regular-season one: the middle of a first series
 
 
 @dataclass(frozen=True)
@@ -51,13 +56,15 @@ class SimConfig:
     hot: bool = True
     seed: int = 2627
     season_games: int = SEASON_GAMES
+    roster: bool = False  # shift ratings by the expected roster (needs ``rosters``)
     flat: bool = False  # baseline: every team rated the same (home edge kept), no updates
 
     @property
     def method(self) -> str:
         if self.flat:
             return "flat-v1"
-        return f"elo-{'hot' if self.hot else 'cold'}-v1"
+        kind = "hot" if self.hot else "cold"
+        return f"elo-{kind}-roster-v2" if self.roster else f"elo-{kind}-v1"
 
 
 @dataclass(frozen=True)
@@ -117,6 +124,8 @@ def simulate_season(
     config: SimConfig = SimConfig(),
     overrides: dict[str, float] | None = None,
     league: League | None = None,
+    rosters: Rosters | None = None,
+    roster_params: RosterParams | None = None,
 ) -> pd.DataFrame:
     """One row per team: current record, projected wins, seed chances and postseason odds.
 
@@ -157,12 +166,26 @@ def simulate_season(
     if config.flat:
         ratings0 = dict.fromkeys(league.team_ids, MEAN_RATING)
     ratings = np.tile([ratings0.get(t, MEAN_RATING) for t in league.team_ids], (n, 1))
+    use_roster = config.roster and not config.flat and rosters is not None
+    if config.roster and not use_roster:
+        config = replace(config, roster=False)
+    shift = np.zeros((n_teams, 1))
+    if use_roster:
+        shift = shifts(
+            rosters, season, as_of, league.team_ids, roster_params or RosterParams.load()
+        )
+    nth = np.zeros(n_teams, int)  # each team's games simulated so far
+
+    def shift_now(t: int) -> float:
+        return shift[t, ahead_group(max(nth[t], 1))] if use_roster else 0.0
+
     wins = np.tile(wins0, (n, 1))
     conf_wins = np.tile(conf0, (n, 1))
     h2h = np.tile(h2h0.astype(np.int16), (n, 1, 1))
     for g in range(len(home)):
         h, a = home[g], away[g]
-        edge = 0.0 if neutral[g] else hfa
+        nth[[h, a]] += 1
+        edge = (0.0 if neutral[g] else hfa) + shift_now(h) - shift_now(a)
         p_elo = bracket.win_prob(ratings[:, h], ratings[:, a], edge)
         p = p_elo if np.isnan(over[g]) else np.full(n, over[g])
         hw = rng.random(n) < p
@@ -177,6 +200,10 @@ def simulate_season(
             delta = k_eff * (hw - p_elo)
             ratings[:, h] += delta
             ratings[:, a] -= delta
+
+    # The postseason is played with the roster expected a few games into it.
+    nth += POSTSEASON_AHEAD
+    ratings = ratings + np.array([shift_now(t) for t in range(n_teams)])
 
     left = np.bincount(home, minlength=n_teams) + np.bincount(away, minlength=n_teams)
     scheduled = played0 + left

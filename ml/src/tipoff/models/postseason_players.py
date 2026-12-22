@@ -1,43 +1,48 @@
-"""Phase 19: the player projections on past postseasons (play-in and playoffs).
+"""The player projections on postseasons (play-in and playoffs), Phases 19 and 23.
 
-The player champion (``models/players.py``) trains on regular-season appearances. Before the site
-shows projections for postseason games, this checks them on the 2016-17..2024-25 postseasons,
-walk-forward: for season S, the champion recipe fit on every regular-season player-game through S
+The player champion (``models/players.py``) trains on regular-season appearances, and playoff
+rotations are different: starters play more, the bench less, and scoring drops. Phase 19 tried it
+as is and with a minutes correction; both lost to a plain last-10 average on points and assists,
+so the lines stayed off. Phase 23 adds the **blend**: for each target, a linear median regression
+on the champion's projection, the last-10 average and recent minutes, fit on earlier postseasons
+only (``PostseasonBlend``). The 80% ranges are the 10% and 90% regressions on the same inputs plus
+the champion's own range.
+
+Walk-forward: for season S, the champion recipe fit on every regular-season player-game through S
 (its range correction learned on S's regular season by the fit through the season before, as the
 champion's is), then S's play-in and playoff appearances projected. Postseason rows are built by
 the same feature code with postseason appearances added to every player's series
 (``build_player_features(season_types=...)``), so a playoff row's last-10 includes the earlier
 playoff games. The saved player table is unchanged.
 
-Rules, fixed before looking at any postseason number:
+**Shown on the site** only if the blend beats, on the mean absolute error of every target pooled
+over the walk-forward seasons (the third postseason on), both the last-10 average and the same
+average rescaled on earlier postseasons (``last10_scaled``: so the gain isn't only from aiming at
+the median).
 
-- **Minutes correction** (rotations tighten in the playoffs): the residual (real minus projected
-  minutes) fit as ``a + b * projected`` on earlier postseasons, applied to minutes and, in
-  proportion, to the stats and their ranges. Adopted if it lowers the pooled MAE of every target
-  over the walk-forward seasons (the third postseason on).
-- **Postseason ranges:** each stat's range widened (or narrowed) by a conformal correction from
-  earlier postseasons. Adopted per stat if its coverage lands closer to 80%.
-- **Shown at all:** only if, with the adopted adjustments, the model beats the last-10 baseline
-  on the MAE of every target, pooled over the walk-forward seasons. Otherwise postseason
-  projections stay off.
-
-``validate`` writes ``ml/config/postseason_players.json`` and
-``ml/reports/postseason_players_validation.md``. The 2025-26 postseason isn't touched here.
+``validate`` writes ``ml/config/postseason_players.json`` (the blend, fit on all nine postseasons)
+and ``ml/reports/postseason_players_validation.md``. ``final_test`` is the one-time 2025-26
+postseason test.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 import mlflow
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
+from sklearn.linear_model import QuantileRegressor
 
-from tipoff.config import CONFIG_DIR, REPORTS_DIR, STAGED_DIR
+from tipoff.config import CONFIG_DIR, DATA_DIR, REPORTS_DIR, STAGED_DIR, TEST_SEASON
 from tipoff.features.players import BASELINE, TARGETS
+from tipoff.models.final import TestAlreadyRunError
 from tipoff.models.players import (
+    ALPHAS,
     COVERAGE,
     STATS,
     PlayerModel,
@@ -53,7 +58,10 @@ from tipoff.seasons import POSTSEASON_TYPES
 
 CONFIG_PATH = CONFIG_DIR / "postseason_players.json"
 REPORT_PATH = REPORTS_DIR / "postseason_players_validation.md"
+MARKER_PATH = REPORTS_DIR / f"test_postseason_player_{TEST_SEASON}.json"
+CACHE_PATH = DATA_DIR / "postseason" / "player_projections.parquet"
 POST_PREFIXES = ("004", "005")
+POST_TYPES = ("regular", *POSTSEASON_TYPES)
 MAX_RATIO = 1.5  # a minutes correction never scales a projection by more than this
 
 
@@ -71,7 +79,7 @@ def postseason_rows(staged_dir=STAGED_DIR) -> pd.DataFrame:
                           elo_params=EloParams.load(),
                           injuries=load_staged(staged_dir, "am"))  # fmt: skip
     df = build_player_features(tables, staged["team_games"], staged["player_games"],
-                               season_types=("regular", *POSTSEASON_TYPES))  # fmt: skip
+                               season_types=POST_TYPES)  # fmt: skip
     post = df[df["game_id"].str[:3].isin(POST_PREFIXES) & df["played"] & df["in_scope"]].copy()
     post["season_progress"] = post["season_progress"].clip(upper=1.0)
     post["season_type"] = np.where(post["game_id"].str[:3] == "005", "playin", "playoffs")
@@ -167,96 +175,248 @@ HEADER = ("| Projection | Minutes MAE (bias) | Points | Rebounds | Assists | Poi
           "| Rebounds in 80% | Assists in 80% |\n|---|---|---|---|---|---|---|---|")  # fmt: skip
 
 
+def raw_projections(seasons: tuple[str, ...], regular: pd.DataFrame, cfg: dict[str, Any],
+                    features_hash: str, cache: bool = True) -> pd.DataFrame:  # fmt: skip
+    """Every postseason appearance of ``seasons`` with its features and the champion recipe's
+    projection (``champ_*``). Cached: the fits take minutes."""
+    key = json.dumps({"seasons": seasons, "features": features_hash, "cfg": cfg}, sort_keys=True)
+    if cache and CACHE_PATH.exists():
+        df = pd.read_parquet(CACHE_PATH)
+        if df.attrs.get("key") == key:
+            return df
+    post = postseason_rows()
+    models = season_models(regular, cfg, seasons)
+    frames = []
+    for s in seasons:
+        rows = post[post["season"] == s]
+        frames.append(pd.concat([rows, models[s].predict(rows).add_prefix("champ_")], axis=1))
+    out = pd.concat(frames).reset_index(drop=True)
+    if cache:
+        out.attrs["key"] = key
+        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        out.to_parquet(CACHE_PATH, index=False)
+    return out
+
+
+RECENT = ["min_l3", "min_l5"]
+
+
+def _inputs(target: str, bound: bool = False) -> list[str]:
+    cols = [BASELINE[target], f"champ_{target}", *RECENT]
+    if target == "minutes":
+        return [*cols, "min_ewm", "start_rate_l3"]
+    cols += ["champ_minutes", "min_l10"]
+    return [*cols, f"champ_{target}_lo", f"champ_{target}_hi"] if bound else cols
+
+
+def _quantile_fit(X: pd.DataFrame, y: pd.Series, q: float) -> dict[str, Any]:
+    """A linear quantile regression, as plain numbers."""
+    m = QuantileRegressor(quantile=q, alpha=0, solver="highs").fit(X, y)
+    return {"intercept": float(m.intercept_),
+            "coef": {c: float(b) for c, b in zip(X.columns, m.coef_, strict=True)}}  # fmt: skip
+
+
+def _linear(fit: dict[str, Any], rows: pd.DataFrame) -> np.ndarray:
+    out = np.full(len(rows), fit["intercept"])
+    for c, b in fit["coef"].items():
+        out += b * rows[c].to_numpy(float)
+    return np.clip(out, 0, None)
+
+
+@dataclass
+class PostseasonBlend:
+    """Per target, linear regressions on the champion's projection and recent averages."""
+
+    fits: dict[str, dict[str, Any]]  # "pts", "pts_lo", "pts_hi", ...
+
+    @classmethod
+    def fit(cls, rows: pd.DataFrame) -> PostseasonBlend:
+        jobs = {t: (_inputs(t), t, 0.5) for t in TARGETS}
+        for st in STATS:
+            for end, q in zip(("lo", "hi"), ALPHAS, strict=True):
+                jobs[f"{st}_{end}"] = (_inputs(st, bound=True), st, q)
+        return cls({k: _quantile_fit(rows[cols], rows[t], q) for k, (cols, t, q) in jobs.items()})
+
+    def apply(self, rows: pd.DataFrame, champion: pd.DataFrame | None = None) -> pd.DataFrame:
+        """The projections and ranges for ``rows`` (player features). ``champion``: its
+        ``predict`` output for the same rows, unless ``rows`` already has ``champ_*``."""
+        if champion is not None:
+            rows = pd.concat([rows, champion.add_prefix("champ_")], axis=1)
+        out = pd.DataFrame({k: _linear(f, rows) for k, f in self.fits.items()}, index=rows.index)
+        out["minutes"] = out["minutes"].clip(upper=48)
+        for st in STATS:  # the range always contains the projection
+            out[f"{st}_lo"] = np.minimum(out[f"{st}_lo"], out[st])
+            out[f"{st}_hi"] = np.maximum(out[f"{st}_hi"], out[st])
+        return out
+
+
+def with_truth(pred: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
+    out = pred.assign(season=rows["season"])
+    for t in TARGETS:
+        out[f"y_{t}"] = rows[t].to_numpy(float)
+        out[f"base_{t}"] = rows[BASELINE[t]].to_numpy(float)
+    return out
+
+
+def _one_season(raw: pd.DataFrame, season: str) -> dict[str, pd.DataFrame]:
+    """A season's projections from what earlier postseasons taught."""
+    prior, now = raw[raw["season"] < season], raw[raw["season"] == season]
+    scaled = pd.DataFrame(index=now.index)
+    for t in TARGETS:
+        cols = [BASELINE[t]]
+        scaled[t] = _linear(_quantile_fit(prior[cols], prior[t], 0.5), now)
+    return {"blend": with_truth(PostseasonBlend.fit(prior).apply(now), now),
+            "last10_scaled": with_truth(scaled, now)}  # fmt: skip
+
+
+def _maes(p: pd.DataFrame) -> dict[str, float]:
+    return {t: float(np.mean(np.abs(p[t] - p[f"y_{t}"]))) for t in TARGETS}
+
+
 def validate(log_to_mlflow: bool = True) -> dict[str, Any]:
     cfg = load_config()
     regular, feat_meta = load_player_features()
-    post = postseason_rows()
-    post = post[post["season"].isin(VALID_SEASONS)]
-    models = season_models(regular, cfg, VALID_SEASONS)
-    frames = []
-    for s in VALID_SEASONS:
-        rows = post[post["season"] == s]
-        pred = models[s].predict(rows).assign(season=s, season_type=rows["season_type"],
-                                              game_id=rows["game_id"])  # fmt: skip
-        for t in TARGETS:
-            pred[f"y_{t}"] = rows[t].to_numpy(float)
-            pred[f"base_{t}"] = rows[BASELINE[t]].to_numpy(float)
-        frames.append(pred)
-    preds = pd.concat(frames)
-    applies = lambda p: p[p["season"] >= VALID_SEASONS[MIN_PRIOR_SEASONS]]  # noqa: E731
+    raw = raw_projections(VALID_SEASONS, regular, cfg, feat_meta["features_hash"])
+    champ = raw[[c for c in raw if c.startswith("champ_")]].rename(columns=lambda c: c[6:])
+    preds = with_truth(champ, raw)
+    seasons = VALID_SEASONS[MIN_PRIOR_SEASONS:]
+    applies = lambda p: p[p["season"].isin(seasons)]  # noqa: E731
 
     plain = applies(preds)
     corrected = applies(walk_forward(preds, minutes=True, ranges=()))
-    s_plain, s_corr = summary(plain), summary(corrected)
-    adopt_minutes = all(s_corr[f"{t}_mae"] < s_plain[f"{t}_mae"] for t in TARGETS)
-    base = s_corr if adopt_minutes else s_plain
-    widened = applies(walk_forward(preds, minutes=adopt_minutes, ranges=STATS))
-    s_wide = summary(widened)
-    ranges = tuple(st for st in STATS if abs(s_wide[f"{st}_coverage"] - COVERAGE)
-                   < abs(base[f"{st}_coverage"] - COVERAGE))  # fmt: skip
-    chosen = applies(walk_forward(preds, minutes=adopt_minutes, ranges=ranges))
-    s_chosen = summary(chosen)
-    show = all(s_chosen[f"{t}_mae"] < s_chosen[f"{t}_baseline_mae"] for t in TARGETS)
-    final = estimate(preds, adopt_minutes, ranges)
+    done = Parallel(n_jobs=4)(delayed(_one_season)(raw, s) for s in seasons)
+    blend = pd.concat([d["blend"] for d in done])
+    scaled = pd.concat([d["last10_scaled"] for d in done])
 
-    seasons = f"{VALID_SEASONS[MIN_PRIOR_SEASONS]}..{VALID_SEASONS[-1]}"
+    s_plain, s_corr, s_blend = summary(plain), summary(corrected), summary(blend)
+    m_blend, m_scaled = _maes(blend), _maes(scaled)
+    m_last10 = {t: s_blend[f"{t}_baseline_mae"] for t in TARGETS}
+    show = all(m_blend[t] < min(m_last10[t], m_scaled[t]) for t in TARGETS)
+    # The players the site shows: each team's top 8 by projected minutes.
+    game_team = raw.loc[blend.index, ["game_id", "team_id"]]
+    rank = blend["minutes"].groupby([game_team["game_id"], game_team["team_id"]]).rank(
+        method="first", ascending=False)  # fmt: skip
+    s_shown = summary(blend[rank <= 8])
+    final = PostseasonBlend.fit(raw)
+
+    span = f"{seasons[0]}..{seasons[-1]}"
     choice = {
-        **asdict(final),
-        "minutes_adopted": adopt_minutes,
-        "postseason_ranges": list(ranges),
         "show": show,
         "selected_on": f"walk-forward {VALID_SEASONS[0]}..{VALID_SEASONS[-1]} postseasons",
-        "rows": len(preds),
-        "checks": {"seasons": seasons, "plain": s_plain, "minutes": s_corr,
-                   "postseason_ranges": s_wide, "chosen": s_chosen},
+        "rows": len(raw),
+        "fits": final.fits,
+        "checks": {"seasons": span, "champion": s_plain, "minutes_correction": s_corr,
+                   "blend": s_blend, "blend_top8": s_shown, "last10": m_last10,
+                   "last10_scaled": m_scaled},
         "features_hash": feat_meta["features_hash"],
     }  # fmt: skip
     CONFIG_PATH.write_text(json.dumps(choice, indent=2) + "\n")
 
-    base_row = "| Last 10 games | " + " | ".join(
-        f"{s_chosen[f'{t}_baseline_mae']:.2f}" for t in TARGETS) + " | | | |"  # fmt: skip
-    per = "\n".join(_md(s, summary(preds[preds["season"] == s])) for s in VALID_SEASONS)
-    by_role = "\n".join(
-        _md(name, summary(plain[mask]))
-        for name, mask in (("Starters (last 10)", plain["base_minutes"] >= 28),
-                           ("Bench (last 10)", plain["base_minutes"] < 28))
-    )  # fmt: skip
+    def base_row(name: str, m: dict[str, float]) -> str:
+        return f"| {name} | " + " | ".join(f"{m[t]:.2f}" for t in TARGETS) + " | | | |"
+
+    per = "\n".join(_md(s, summary(blend[blend["season"] == s])) + "\n"
+                    + base_row(f"{s}, last 10", {t: summary(blend[blend["season"] == s])[
+                        f"{t}_baseline_mae"] for t in TARGETS}) for s in seasons)  # fmt: skip
     REPORT_PATH.write_text(
-        f"# Player projections on the postseason (Phase 19)\n\n"
+        f"# Player projections on the postseason (Phases 19 and 23)\n\n"
         f"The player champion's recipe fit on every regular-season player-game through each "
         f"season, then that season's in-scope play-in and playoff appearances projected: "
-        f"{len(preds):,} rows, {VALID_SEASONS[0]}..{VALID_SEASONS[-1]}. MAE, with the mean "
-        f"error (projected minus real) in brackets.\n\n"
-        f"## By postseason, as is\n\n{HEADER}\n{per}\n\n"
-        f"## Starters and bench, walk-forward seasons, as is\n\n{HEADER}\n{by_role}\n\n"
-        f"## The adjustments, walk-forward on {seasons}\n\n{HEADER}\n"
-        f"{_md('Champion as is', s_plain)}\n{_md('+ minutes correction', s_corr)}\n"
-        f"{_md('+ postseason ranges', s_wide)}\n{_md('**Chosen**', s_chosen)}\n{base_row}\n\n"
-        f"Rules, fixed beforehand: the minutes correction if it lowers every target's MAE "
-        f"(**{'adopted' if adopt_minutes else 'not adopted'}**); postseason ranges per stat if "
-        f"coverage lands closer to 80% (**{', '.join(ranges) or 'none'}**); shown on the site "
-        f"only if every target beats the last-10 baseline (**{'yes' if show else 'no'}**).\n\n"
-        f"Final adjustment, from all nine postseasons: minutes {final.minutes_a:+.2f} "
-        f"{final.minutes_b:+.3f} x projected; extra range "
-        f"{', '.join(f'{k} {v:+.2f}' for k, v in final.widen.items()) or 'none'}.\n"
+        f"{len(raw):,} rows, {VALID_SEASONS[0]}..{VALID_SEASONS[-1]}. MAE, with the mean "
+        f"error (projected minus real) in brackets, on {span}; anything learned from "
+        f"postseasons comes from earlier ones only.\n\n{HEADER}\n"
+        f"{_md('Champion as is', s_plain)}\n{_md('+ minutes correction (Phase 19)', s_corr)}\n"
+        f"{_md('**Blend (Phase 23)**', s_blend)}\n"
+        f"{base_row('Last 10 games', m_last10)}\n"
+        f"{base_row('Last 10 games, rescaled', m_scaled)}\n\n"
+        f"The blend is a linear median regression per target on the champion's projection, the "
+        f"last-10 average and recent minutes; its ranges are the 10% and 90% regressions. "
+        f"Rule: shown on the site only if it beats both last-10 rows on every target "
+        f"(**{'yes' if show else 'no'}**). Aiming at the median lowers the average miss and "
+        f"leaves the projections slightly under the mean, which big games pull up.\n\n"
+        f"## Each team's top 8 by projected minutes (what the site shows)\n\n{HEADER}\n"
+        f"{_md('Blend', s_shown)}\n"
+        f"{base_row('Last 10 games', {t: s_shown[f'{t}_baseline_mae'] for t in TARGETS})}\n\n"
+        f"## By postseason\n\n{HEADER}\n{per}\n"
     )
     if log_to_mlflow:
         setup_mlflow(EXPERIMENT)
-        with mlflow.start_run(run_name="phase19: postseason player walk-forward"):
-            mlflow.set_tags({"kind": "backtest", "phase": "19"})
-            mlflow.log_params({"minutes_adopted": adopt_minutes, "ranges": ",".join(ranges),
-                               "show": show,
-                               "features_hash": feat_meta["features_hash"]})  # fmt: skip
-            for name, s in (("plain", s_plain), ("chosen", s_chosen)):
+        with mlflow.start_run(run_name="phase23: postseason player blend walk-forward"):
+            mlflow.set_tags({"kind": "backtest", "phase": "23"})
+            mlflow.log_params({"show": show, "features_hash": feat_meta["features_hash"]})
+            for name, s in (("champion", s_plain), ("minutes", s_corr), ("blend", s_blend)):
                 mlflow.log_metrics({f"post_{name}_{k}": v for k, v in s.items()})
+            mlflow.log_metrics({f"post_last10_scaled_{t}_mae": v for t, v in m_scaled.items()})
             mlflow.log_artifact(str(REPORT_PATH))
             mlflow.log_artifact(str(CONFIG_PATH))
-    return {"choice": choice, "plain": s_plain, "minutes": s_corr, "widened": s_wide,
-            "chosen": s_chosen}  # fmt: skip
+    return {"choice": choice, "champion": s_plain, "minutes": s_corr, "blend": s_blend,
+            "last10_scaled": m_scaled}  # fmt: skip
 
 
-def load_adjustment() -> PostseasonPlayerAdjust:
+def load_blend() -> PostseasonBlend | None:
+    """The adopted blend, or None when postseason lines stay off."""
     if not CONFIG_PATH.exists():
-        raise FileNotFoundError("Run `tipoff evaluate --postseason --player` first.")
+        return None
     c = json.loads(CONFIG_PATH.read_text())
-    return PostseasonPlayerAdjust(c["minutes_a"], c["minutes_b"], dict(c["widen"]))
+    return PostseasonBlend(c["fits"]) if c.get("show") else None
+
+
+def season_blend(season: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """A finished postseason's rows and blended projections, by the champion recipe fit on every
+    regular-season player-game through ``season`` (the test and the backfill)."""
+    blend = load_blend()
+    if blend is None:
+        raise RuntimeError("postseason player lines are off: `tipoff evaluate --postseason "
+                           "--player` first")  # fmt: skip
+    regular, meta = load_player_features()
+    rows = raw_projections((season,), regular, load_config(), meta["features_hash"], cache=False)
+    return rows, blend.apply(rows)
+
+
+def final_test(force: bool = False, log_to_mlflow: bool = True) -> dict[str, Any]:
+    """The one-time 2025-26 postseason test of the blend, as adopted."""
+    if MARKER_PATH.exists() and not force:
+        raise TestAlreadyRunError(
+            f"The {TEST_SEASON} postseason player test already ran ({MARKER_PATH.name}). "
+            "Pass --force-retest only for a new major version."
+        )
+    rows, pred = season_blend(TEST_SEASON)
+    p = with_truth(pred, rows)
+    s = summary(p)
+    champ = rows[[c for c in rows if c.startswith("champ_")]].rename(columns=lambda c: c[6:])
+    s_champ = summary(with_truth(champ, rows))
+    # Paired bootstrap over games, since a game's players move together.
+    rng = np.random.default_rng(26)
+    games = rows["game_id"].to_numpy()
+    gaps = {}
+    for t in TARGETS:
+        d = (p[t] - p[f"y_{t}"]).abs() - (p[f"base_{t}"] - p[f"y_{t}"]).abs()
+        g = d.groupby(games).agg(["sum", "size"]).to_numpy()
+        pick = rng.integers(0, len(g), (10_000, len(g)))
+        lo, hi = np.percentile(g[pick, 0].sum(axis=1) / g[pick, 1].sum(axis=1), [2.5, 97.5])
+        gaps[t] = [round(float(lo), 3), round(float(hi), 3)]
+    n = int(rows["game_id"].nunique())
+    base = " | ".join(f"{s[f'{t}_baseline_mae']:.2f}" for t in TARGETS)
+    (REPORTS_DIR / f"test_postseason_player_{TEST_SEASON}.md").write_text(
+        f"# Player lines, postseason test: {TEST_SEASON}\n\n"
+        f"Run once. The player champion's recipe fit on every regular-season player-game through "
+        f"{TEST_SEASON}, blended as fit on the {VALID_SEASONS[0]}..{VALID_SEASONS[-1]} "
+        f"postseasons, on every in-scope play-in and playoff appearance ({len(rows):,} "
+        f"player-games, {n} games).\n\n{HEADER}\n{_md('Champion as is', s_champ)}\n"
+        f"{_md('**Blend**', s)}\n| Last 10 games | {base} | | | |\n\n"
+        "Paired bootstrap over games (95%) of the MAE gap, blend minus last 10: "
+        + "; ".join(f"{t} {lo:+.2f}..{hi:+.2f}" for t, (lo, hi) in gaps.items()) + ".\n"
+    )  # fmt: skip
+    result = {
+        "ran_at": datetime.now(UTC).isoformat(timespec="seconds"), "test_season": TEST_SEASON,
+        "n_games": n, "n_player_games": len(rows), "blend": s, "champion": s_champ,
+        "bootstrap_95": gaps,
+    }  # fmt: skip
+    MARKER_PATH.write_text(json.dumps(result, indent=2) + "\n")
+    if log_to_mlflow:
+        setup_mlflow(EXPERIMENT)
+        with mlflow.start_run(run_name=f"phase23: postseason player test {TEST_SEASON}"):
+            mlflow.set_tags({"kind": "test", "phase": "23"})
+            mlflow.log_metrics({f"posttest_{k}": v for k, v in s.items()})
+            mlflow.log_artifact(str(MARKER_PATH))
+    return result
