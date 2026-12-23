@@ -566,7 +566,8 @@ Three weak spots on the list (the user's request, 2026-12-22): live player lines
 - [x] Live win probability with who's on the floor (`ingest/pbp_floor.py`): adopted as `live-v2`
 - [x] Fouls and a missing star in the live win probability (`ml/reports/live_floor_study.md`): no measurable gain, not adopted
 - [x] Docs (ML_PLAN 6b, 6e, 6f; ARCHITECTURE; the site's docs pages; README; CLAUDE.md)
-- [ ] Deploy: push the code first, then `tipoff state push --what live-champion --target prod` (the old code can't run `live-v2`), and check a game night
+- [x] Deploy (2026-12-23): code pushed first (`c4b64ec`, CI green, Vercel live), then `tipoff state push --what live-champion --target prod` (the old code can't run `live-v2`)
+- [ ] Check the first game night on prod
 - [ ] The user's call: score the new versions once on 2025-26 (`evaluate --test --live --force-retest`, `evaluate --test --postseason --live-player`)
 
 Notes:
