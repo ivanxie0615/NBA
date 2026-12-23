@@ -524,7 +524,7 @@ Notes:
 - Champion `tipoff-live-player` v1 (`live-player-v1`, fit on 2019-20..2025-26; range scale points x0.86, rebounds x0.70, assists x0.60 from 2025-26 held out).
 - Checked on dev with a real game's play-by-play cut at Q3 6:04 (the game marked live for the check, then put back): the tables, the on-floor dot and the polling route work, and the live table fits a 375px phone without scrolling.
 - Known gap (closed in Phase 23): a projected player who is ruled out late still shows a projected final; the play-by-play never says a player is out.
-- Deployed 2026-12-15 (migration `0009` on prod, CI green, `live-player-v1` pushed to `pipeline_state`). The game-night run already going that night had loaded its models before the push, so it wrote no player lines; the first live lines on prod come from the next scheduled run (2026-12-16). Not yet seen on prod.
+- Deployed 2026-12-15 (migration `0009` on prod, CI green, `live-player-v1` pushed to `pipeline_state`). The game-night run already going that night had loaded its models before the push, so it wrote no player lines; the first live lines on prod came from later scheduled runs. Seen on prod 2026-12-22 (53 rows, last updated that morning).
 
 ## Phase 23: Smaller gaps
 Three known gaps closed (the user's request, 2026-12-21): playoff player lines, late scratches, and season odds that knew nothing about who is out.
@@ -539,6 +539,7 @@ Three known gaps closed (the user's request, 2026-12-21): playoff player lines, 
 Notes:
 - The season-odds gain is small and uneven (better in two of four seasons, slightly worse on the conference finals). It sees games missed, not diagnoses.
 - Live player lines stay regular season only: a playoff game keeps its pregame lines while it's on.
+- `tipoff backfill` now stops before writing if the local tables it reads miss finished games on a fresh cdn.nba.com schedule (`ingest/staleness.py`; `--allow-stale` skips it). Added after the prod odds backfill nearly ran on data 12 days old.
 - No migration: `out` is a key in the live lines' JSON, and playoff lines use the same tables.
 
 ## Later ideas

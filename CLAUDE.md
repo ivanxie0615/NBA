@@ -87,6 +87,7 @@ uv run tipoff predict --date today     # champion predictions + factors (live/) 
 uv run tipoff publish --date today [--target prod]   # games + player projections, pregame-only guard
 uv run tipoff results [--target prod]  # fill projected players' actual lines from staged box scores
 uv run tipoff stats [--target prod] [--rewrite]  # box scores (this season and last) for the site's advanced stats
+# every backfill refuses to run if local data misses finished games, and says what to run first (--allow-stale skips the check)
 uv run tipoff backfill [--target prod] # weekly walk-forward history, source='backfill' (--what players: this season's projections)
 uv run tipoff backfill --what postseason [--target prod]  # play-in and playoff picks (2025-26 and this season)
 uv run tipoff backfill --what postseason-scores [--target prod]  # their projected scores

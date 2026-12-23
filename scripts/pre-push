@@ -1,6 +1,9 @@
 #!/bin/sh
 # Install with: ln -sf ../../scripts/pre-push .git/hooks/pre-push
-# Runs the local CI (pipeline.yaml) before every push. Skips if `pipeline` isn't installed.
+# Runs the local CI (pipeline.yaml) before every push. Skips if `pipeline` isn't installed
+# (source: github.com/ivanxie0615/Pipeline; in a clone: go build -o ~/go/bin/pipeline .).
+# Go's bin folder often isn't on PATH, so look there too.
+PATH="$PATH:$HOME/go/bin"
 if command -v pipeline >/dev/null 2>&1; then
   exec pipeline --quiet
 fi

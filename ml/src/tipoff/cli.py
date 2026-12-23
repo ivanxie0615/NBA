@@ -654,6 +654,30 @@ class BackfillWhat(StrEnum):
     live = "live"
 
 
+def _require_fresh(what: BackfillWhat, seasons: str | None) -> None:
+    """Stop a backfill that would publish numbers computed from out-of-date local files."""
+    from tipoff.ingest import nba_cdn
+    from tipoff.ingest.staleness import describe, stale_sources
+
+    # Past seasons are complete. The odds are always this season's.
+    default = TEST_SEASON if what is BackfillWhat.postseason_players else CURRENT_SEASON
+    chosen = [s.strip() for s in (seasons or default).split(",")]
+    if what is not BackfillWhat.odds and CURRENT_SEASON not in chosen:
+        return
+    try:
+        schedule = nba_cdn.ingest_schedule()
+    except Exception as e:
+        typer.echo(f"backfill: couldn't check the local data against cdn.nba.com ({e}). Nothing "
+                   "written; try again, or pass --allow-stale to skip the check.",
+                   err=True)  # fmt: skip
+        raise typer.Exit(1) from e
+    stale = stale_sources(what.value, schedule)
+    if stale:
+        typer.echo(f"backfill: local data is out of date; nothing written.\n{describe(stale)}\n"
+                   "(--allow-stale runs it anyway)", err=True)  # fmt: skip
+        raise typer.Exit(1)
+
+
 @app.command()
 def backfill(
     seasons: Annotated[
@@ -662,10 +686,17 @@ def backfill(
     ] = None,
     what: Annotated[BackfillWhat, typer.Option("--what")] = BackfillWhat.games,
     target: TargetOpt = DbTarget.dev,
+    allow_stale: Annotated[
+        bool, typer.Option("--allow-stale", help="Run even if local data misses finished games.")
+    ] = False,
 ) -> None:
-    """Weekly walk-forward predictions for past games, published with source='backfill'."""
+    """Weekly walk-forward predictions for past games, published with source='backfill'.
+
+    Refuses to run if the local data it reads misses games that have finished this season."""
     from tipoff.db import get_engine
 
+    if not allow_stale:
+        _require_fresh(what, seasons)
     engine = get_engine(target.value)
     if what is BackfillWhat.live:
         import pandas as pd
