@@ -1,0 +1,347 @@
+{
+  "late_odds": {
+    "through": "2023-24",
+    "play_probs": {
+      "Available": 0.956,
+      "Doubtful": 0.044,
+      "Out": 0.001,
+      "Probable": 0.947,
+      "Questionable": 0.618
+    },
+    "counts": {
+      "Available": 3268,
+      "Doubtful": 135,
+      "Out": 10462,
+      "Probable": 494,
+      "Questionable": 1206
+    }
+  },
+  "news_evening": {
+    "games": 3587,
+    "games_with_a_change": 2391,
+    "games_with_a_projected_player_ruled_out": 1287,
+    "projected_players_ruled_out": 1788,
+    "ruled_out_who_played": 0,
+    "questionable_on_site": 4024,
+    "questionable_on_site_resolved": 3359,
+    "played_by_late_status": {
+      "Available": [
+        4066,
+        0.956
+      ],
+      "Doubtful": [
+        66,
+        0.03
+      ],
+      "Not listed": [
+        21,
+        0.0
+      ],
+      "Out": [
+        11444,
+        0.0
+      ],
+      "Probable": [
+        259,
+        0.961
+      ],
+      "Questionable": [
+        698,
+        0.639
+      ]
+    },
+    "changes": [
+      [
+        "Questionable",
+        "Available",
+        1818,
+        0.963
+      ],
+      [
+        "Questionable",
+        "Out",
+        1530,
+        0.0
+      ],
+      [
+        "Probable",
+        "Available",
+        1146,
+        0.983
+      ],
+      [
+        "Doubtful",
+        "Out",
+        420,
+        0.0
+      ],
+      [
+        "Not listed",
+        "Out",
+        210,
+        0.0
+      ],
+      [
+        "Probable",
+        "Out",
+        39,
+        0.0
+      ],
+      [
+        "Not listed",
+        "Questionable",
+        29,
+        0.172
+      ],
+      [
+        "Out",
+        "Not listed",
+        21,
+        0.0
+      ],
+      [
+        "Out",
+        "Available",
+        17,
+        0.353
+      ],
+      [
+        "Not listed",
+        "Available",
+        12,
+        0.833
+      ],
+      [
+        "Questionable",
+        "Probable",
+        8,
+        1.0
+      ],
+      [
+        "Doubtful",
+        "Available",
+        7,
+        1.0
+      ],
+      [
+        "Available",
+        "Out",
+        4,
+        0.0
+      ],
+      [
+        "Not listed",
+        "Probable",
+        3,
+        1.0
+      ]
+    ]
+  },
+  "news_early": {
+    "games": 1324,
+    "games_with_a_change": 458,
+    "games_with_a_projected_player_ruled_out": 312,
+    "projected_players_ruled_out": 598,
+    "ruled_out_who_played": 0,
+    "questionable_on_site": 1516,
+    "questionable_on_site_resolved": 672,
+    "played_by_late_status": {
+      "Available": [
+        724,
+        0.957
+      ],
+      "Doubtful": [
+        120,
+        0.058
+      ],
+      "Not listed": [
+        1,
+        0.0
+      ],
+      "Out": [
+        3144,
+        0.003
+      ],
+      "Probable": [
+        415,
+        0.942
+      ],
+      "Questionable": [
+        865,
+        0.584
+      ]
+    },
+    "changes": [
+      [
+        "Questionable",
+        "Available",
+        338,
+        0.941
+      ],
+      [
+        "Questionable",
+        "Out",
+        331,
+        0.0
+      ],
+      [
+        "Not listed",
+        "Out",
+        249,
+        0.0
+      ],
+      [
+        "Probable",
+        "Available",
+        215,
+        0.991
+      ],
+      [
+        "Doubtful",
+        "Out",
+        84,
+        0.0
+      ],
+      [
+        "Not listed",
+        "Available",
+        62,
+        0.935
+      ],
+      [
+        "Not listed",
+        "Questionable",
+        19,
+        0.579
+      ],
+      [
+        "Probable",
+        "Out",
+        14,
+        0.0
+      ],
+      [
+        "Doubtful",
+        "Available",
+        4,
+        1.0
+      ],
+      [
+        "Not listed",
+        "Doubtful",
+        3,
+        0.0
+      ],
+      [
+        "Questionable",
+        "Probable",
+        3,
+        1.0
+      ],
+      [
+        "Doubtful",
+        "Questionable",
+        1,
+        1.0
+      ],
+      [
+        "Out",
+        "Available",
+        1,
+        1.0
+      ],
+      [
+        "Out",
+        "Not listed",
+        1,
+        0.0
+      ]
+    ]
+  },
+  "log_loss": {
+    "elo": 0.62529,
+    "site": 0.61063,
+    "late": 0.61026
+  },
+  "accuracy": {
+    "elo": 0.6496,
+    "site": 0.663,
+    "late": 0.6616
+  },
+  "late_vs_site": {
+    "n": 4911,
+    "mean": -0.00037,
+    "ci95": 0.0012
+  },
+  "late_vs_site_by_season": {
+    "2021-22": {
+      "n": 1229,
+      "mean": -0.00139,
+      "ci95": 0.00214
+    },
+    "2022-23": {
+      "n": 1230,
+      "mean": 0.00258,
+      "ci95": 0.00256
+    },
+    "2023-24": {
+      "n": 1226,
+      "mean": -0.00061,
+      "ci95": 0.00236
+    },
+    "2024-25": {
+      "n": 1226,
+      "mean": -0.00209,
+      "ci95": 0.00249
+    }
+  },
+  "late_vs_site_evening": {
+    "n": 3587,
+    "mean": -0.00083,
+    "ci95": 0.0014
+  },
+  "late_vs_site_early": {
+    "n": 1324,
+    "mean": 0.00086,
+    "ci95": 0.0023
+  },
+  "late_vs_site_where_moved_3pts": {
+    "n": 396,
+    "mean": 0.00094,
+    "ci95": 0.01328
+  },
+  "own_vs_site": {
+    "n": 3682,
+    "mean": -0.00082,
+    "ci95": 0.00166
+  },
+  "own_vs_late": {
+    "n": 3682,
+    "mean": -0.00078,
+    "ci95": 0.00074
+  },
+  "own_vs_late_by_season": {
+    "2022-23": {
+      "n": 1230,
+      "mean": -0.00126,
+      "ci95": 0.00104
+    },
+    "2023-24": {
+      "n": 1226,
+      "mean": -0.00054,
+      "ci95": 0.00144
+    },
+    "2024-25": {
+      "n": 1226,
+      "mean": -0.00055,
+      "ci95": 0.00133
+    }
+  },
+  "moved": {
+    "0.01": 1305,
+    "0.03": 396,
+    "0.05": 155,
+    "0.1": 25
+  },
+  "pick_flipped": 87
+}

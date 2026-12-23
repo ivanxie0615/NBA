@@ -1,0 +1,53 @@
+name: late-news
+
+# Late injury news (Phase 24): `tipoff late-news` reads the official injury report every 5 minutes
+# from 2 hours before a game until it tips off, and re-publishes that game (win chance, projected
+# score, player lines) when its list changes. Never calls stats.nba.com. Started by Vercel
+# Schedules (web/vercel.json: late-news-day 10:50 ET, late-news-evening 18:05 ET, after the
+# evening refresh); the cron below is a backstop. A run with no game due before its time limit
+# exits; one that reaches the limit with games still to come starts the next one itself.
+# It has its own queue and never writes the stored history, so it can run next to `daily`.
+on:
+  schedule:
+    - cron: "20 23 * * *" # ~18:20 ET (EST) / 19:20 ET (EDT), backstop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # to start the next run on handoff
+
+concurrency:
+  group: late-news
+  cancel-in-progress: false
+
+jobs:
+  late-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      DATABASE_URL_PROD: ${{ secrets.DATABASE_URL }}
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - name: Skip until the DATABASE_URL secret exists
+        id: gate
+        run: if [ -z "$DATABASE_URL_PROD" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "::warning::DATABASE_URL secret not set; skipping"; fi
+      - uses: astral-sh/setup-uv@v10.3.3
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+      - if: steps.gate.outputs.skip != 'true'
+        run: uv sync --locked
+      - name: Follow the injury report
+        id: watch
+        if: steps.gate.outputs.skip != 'true'
+        run: uv run tipoff late-news --cloud --target prod --budget-minutes 340
+      - name: Hand off to a fresh run
+        if: steps.watch.outputs.handoff == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run late-news.yml --ref main --repo "${{ github.repository }}"

@@ -31,6 +31,9 @@ from tipoff.config import CONFIG_DIR
 from tipoff.features.lineup import player_ratings
 
 PLAY_PROBS_PATH = CONFIG_DIR / "injury_play_probs.json"
+# The same, measured on the last report before tip-off (study: ml/reports/late_news_study.md):
+# "Available" there means he's been cleared to play. Used by the late-news job only.
+LATE_PLAY_PROBS_PATH = CONFIG_DIR / "injury_late_play_probs.json"
 RETURN_WINDOW = 5
 RETURN_MAX_DAYS = 365
 LISTED = ("Out", "Doubtful", "Questionable", "Probable", "Available")
@@ -66,14 +69,21 @@ def filed_teams(injuries: pd.DataFrame) -> pd.DataFrame:
 
 
 def listed_players(injuries: pd.DataFrame, probs: dict[str, float]) -> pd.DataFrame:
-    """Matched players with a status: game_date, team_id, player_id, status, p (chance to play)."""
+    """Matched players with a status: game_date, team_id, player_id, status, p (chance to play).
+
+    ``p`` comes from ``probs``, unless the row carries its own ``play_prob`` (a report read just
+    before tip-off, ``predict/late_news.py``)."""
     inj = injuries[injuries["player_id"].notna() & injuries["team_id"].notna()
                    & injuries["status"].isin(LISTED)]  # fmt: skip
-    out = inj[["game_date", "team_id", "player_id", "status"]].astype(
-        {"team_id": "int64", "player_id": "int64"}
+    own = inj["play_prob"] if "play_prob" in inj else pd.Series(np.nan, index=inj.index)
+    out = (
+        inj[["game_date", "team_id", "player_id", "status"]]
+        .assign(own=own)
+        .astype({"team_id": "int64", "player_id": "int64"})
     )
     out = out.drop_duplicates(["game_date", "team_id", "player_id"], keep="last")
-    return out.assign(p=out["status"].map(probs).astype(float)).reset_index(drop=True)
+    p = out["own"].astype(float).fillna(out["status"].map(probs).astype(float))
+    return out.drop(columns="own").assign(p=p).reset_index(drop=True)
 
 
 def recent_minutes(player_games: pd.DataFrame, window: int = RETURN_WINDOW) -> pd.DataFrame:

@@ -542,5 +542,21 @@ Notes:
 - `tipoff backfill` now stops before writing if the local tables it reads miss finished games on a fresh cdn.nba.com schedule (`ingest/staleness.py`; `--allow-stale` skips it). Added after the prod odds backfill nearly ran on data 12 days old.
 - No migration: `out` is a key in the live lines' JSON, and playoff lines use the same tables.
 
+## Phase 24: Late injury news
+Follow the injury report until tip-off instead of stopping at 17:45 ET (the user's request, 2026-12-22). Study: `ml/reports/late_news_study.md`.
+
+- [x] Study on 2021-22..2024-25: how often news arrives late, and what it's worth for win chances and player lines
+- [x] `tipoff late-news` (`predict/late_news.py`): from 2 hours before each game, every 5 minutes; re-publishes only the games whose list changed
+- [x] Chance of playing by status measured just before tip-off (`ml/config/injury_late_play_probs.json`)
+- [x] Workflow `late-news.yml` and Vercel Schedules (10:50 and 18:05 ET)
+- [x] Docs (ML_PLAN, ARCHITECTURE, the site's docs pages, README, CLAUDE.md)
+- [ ] Deploy, and check the first night on prod
+
+Notes:
+- The gain is in the player lines (minutes −0.042 ± 0.011, points −0.021 ± 0.006, and no line for someone ruled out), not the win chances (−0.0008 ± 0.0017 log loss). A partial run of the study had suggested a real win-chance gain; the full one didn't.
+- Day games matter too: until now they only ever saw the 09:00 report.
+- Rehearsed on dev with 2026-12-23's games and a simulated scratch of the Lakers' top scorer: 61% to 50%, his line gone, only that game re-published (dev put back afterwards).
+- No migration.
+
 ## Later ideas
 - (none yet)

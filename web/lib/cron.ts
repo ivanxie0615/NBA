@@ -27,6 +27,10 @@ export const CRON_JOBS = {
   midday: { workflow: "daily.yml" },
   // Re-publish games that haven't started with the 17:45 ET report (needs the run after 17:45).
   refresh: { workflow: "daily.yml", inputs: { refresh: "true" } },
+  // Late injury news: re-publish a game when its injury list changes in the 2 hours before tip-off
+  // (exits at once if no game is due before its 5h40 limit). Day games, then the evening's.
+  "late-news-day": { workflow: "late-news.yml" },
+  "late-news-evening": { workflow: "late-news.yml" },
   // Game nights: live win probability until the day's games are over (exits at once if none is
   // due before its 5h40 limit; hands off to a fresh run itself when games are still on).
   "live-noon": { workflow: "live.yml" },

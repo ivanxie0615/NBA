@@ -22,7 +22,7 @@ describe("authorized", () => {
 });
 
 describe("cronJob", () => {
-  it("knows the four jobs and nothing else", () => {
+  it("knows the jobs and nothing else", () => {
     expect(cronJob("refresh")).toEqual({ workflow: "daily.yml", inputs: { refresh: "true" } });
     expect(cronJob("morning")?.workflow).toBe("daily.yml");
     expect(cronJob("toString")).toBeUndefined();
@@ -74,5 +74,14 @@ describe("vercel.json", () => {
     const at = hour * 60 + minute;
     expect(at).toBeGreaterThanOrEqual(17 * 60 + 50); // Hobby jitter is up to 15 minutes
     expect(at + 15).toBeLessThanOrEqual(18 * 60 + 30);
+  });
+
+  it("starts the evening late-news run after the refresh", () => {
+    const at = (name: string) => {
+      const [minute, hour] = config.schedules[name].schedule.split(" ").map(Number);
+      return hour * 60 + minute;
+    };
+    expect(CRON_JOBS["late-news-evening"].workflow).toBe("late-news.yml");
+    expect(at("late-news-evening")).toBeGreaterThanOrEqual(at("daily-refresh") + 15);
   });
 });

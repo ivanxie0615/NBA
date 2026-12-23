@@ -73,7 +73,8 @@ partly capture. Across six held-out seasons it was worth more than any other sin
 The NBA publishes an official injury report through the day: every listed player's status for
 tonight (Out, Doubtful, Questionable, Probable, Available). The model uses the report that was
 current at **9 AM Eastern** on game day, judged by when the file was actually published, and again
-the one current at **5:45 PM** for the evening update ([Daily pipeline](/docs/pipeline)).
+the one current at **5:45 PM** for the evening update. In the last two hours before tip-off it follows
+the report every few minutes and updates a game when its list changes ([Daily pipeline](/docs/pipeline)).
 
 Each status comes with a chance of playing, measured on 2019-20 to 2023-24: Out 2%, Doubtful 7%,
 Questionable 51%, Probable 87%. Lineup strength is then recomputed with each player's recent minutes

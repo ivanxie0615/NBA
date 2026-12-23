@@ -137,8 +137,8 @@ export default function Page() {
         visual={<Scorecard />}
       >
         <p>
-          Every morning a scheduled job makes the day&apos;s predictions and saves them, and updates them in the evening
-          with the latest injury report. Once a game tips off, its
+          Every morning a scheduled job makes the day&apos;s predictions and saves them, and updates them until
+          tip-off as the injury report changes. Once a game tips off, its
           prediction can&apos;t change, and when it ends it&apos;s graded against the final score.
         </p>
         <p>

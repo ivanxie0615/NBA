@@ -9,9 +9,9 @@ The [performance page](/performance) keeps score on live games.
 
 ## It knows the injury report, not the final word
 
-The model reads the league's official injury report as of 9 AM Eastern, and again at 5:45 PM for
-games that haven't started. A player ruled out after that, a late scratch at warm-ups, or a minutes
-limit isn't known. In the morning about 1 team in 5 hasn't filed yet (mostly the second night of a
+The model reads the league's official injury report as of 9 AM Eastern, again at 5:45 PM, and every
+few minutes in the last two hours before each tip-off. A scratch that never makes the report, or a
+minutes limit, isn't known. In the morning about 1 team in 5 hasn't filed yet (mostly the second night of a
 back-to-back), and for those teams only "missed the last game" counts. "Questionable" is a coin flip
 the model treats as one: about half of those players play. Reports only go back to 2019-20, so the
 model learned what they're worth from five seasons.

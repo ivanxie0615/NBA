@@ -2,8 +2,9 @@
 
 import logging
 from collections import Counter
-from datetime import date
+from datetime import UTC, date
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -603,18 +604,26 @@ def _project_players(day: date, model_source: ModelSource, engine, injuries=None
 @app.command()
 def publish(date_: DateOpt = "today", target: TargetOpt = DbTarget.dev) -> None:
     """Publish a date's predictions (from `tipoff predict`) with the pregame-only guard."""
+    _publish_day(_day(date_), target)
+
+
+def _publish_day(day: date, target: DbTarget, only: set[str] | None = None) -> None:
+    """Publish ``day``'s prediction files; with ``only``, just those games."""
     import pandas as pd
 
     from tipoff.config import PREDICTIONS_DIR
     from tipoff.db import get_engine
     from tipoff.publish.publish import publish as do_publish
 
-    day = _day(date_)
+    def read(path: Path) -> pd.DataFrame:
+        df = pd.read_parquet(path)
+        return df if only is None else df[df["game_id"].isin(only)]
+
     path = PREDICTIONS_DIR / "live" / f"{day.isoformat()}.parquet"
     if not path.exists():
         raise typer.BadParameter(f"{path.name} not found; run `tipoff predict --date {day}`.")
     engine = get_engine(target.value)
-    res = do_publish(engine, pd.read_parquet(path))
+    res = do_publish(engine, read(path))
     typer.echo(f"publish: {res.written} predictions written to {target.value}; "
                f"skipped (already started): {res.skipped_started or 'none'}")  # fmt: skip
     score_path = PREDICTIONS_DIR / "scores" / f"{day.isoformat()}.parquet"
@@ -622,7 +631,7 @@ def publish(date_: DateOpt = "today", target: TargetOpt = DbTarget.dev) -> None:
         from tipoff.publish.scores import publish_scores
 
         try:
-            sres = publish_scores(engine, pd.read_parquet(score_path))
+            sres = publish_scores(engine, read(score_path))
         except SQLAlchemyError as e:
             typer.echo(f"publish: projected scores failed ({type(e).__name__}); "
                        "game predictions are unaffected", err=True)  # fmt: skip
@@ -634,7 +643,7 @@ def publish(date_: DateOpt = "today", target: TargetOpt = DbTarget.dev) -> None:
         from tipoff.publish.players import publish_projections
 
         try:
-            pres = publish_projections(engine, pd.read_parquet(player_path))
+            pres = publish_projections(engine, read(player_path))
         except SQLAlchemyError as e:
             typer.echo(f"publish: player projections failed ({type(e).__name__}); "
                        "game predictions are unaffected", err=True)  # fmt: skip
@@ -979,6 +988,81 @@ def live(
             f.write(f"handoff={'true' if run.handoff else 'false'}\n")
 
 
+@app.command("late-news")
+def late_news(
+    target: TargetOpt = DbTarget.dev,
+    cloud: Annotated[
+        bool,
+        typer.Option(help="GitHub Actions mode: staged history and champions from Postgres."),
+    ] = False,
+    interval_minutes: Annotated[
+        float, typer.Option(help="Minutes between looks at the injury report.")
+    ] = 5.0,
+    budget_minutes: Annotated[
+        int, typer.Option(help="Stop after this long (GitHub caps a job at 6 hours).")
+    ] = 340,
+) -> None:
+    """Follow the injury report until today's last tip-off, and re-publish a game when its list
+    changes: win chance, projected score and player lines (never a game that has started).
+
+    Reads the report PDFs and cdn.nba.com only (safe in CI). When time runs out with games still
+    to come, writes `handoff=true` to $GITHUB_OUTPUT so the workflow starts a fresh run.
+    """
+    import os
+    from datetime import datetime, timedelta
+
+    from tipoff.config import PREDICTIONS_DIR, STAGED_DIR
+    from tipoff.db import get_engine, today_et
+    from tipoff.ingest.injury_report import ReportStore
+    from tipoff.predict import late_news as job
+    from tipoff.predict.run import predict_date
+
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
+    day = today_et()
+    engine = get_engine(target.value)
+    source = ModelSource.db if cloud else ModelSource.mlflow
+    store = ReportStore()
+
+    def upcoming(now: datetime):
+        return job.upcoming_picks(engine, day, now)
+
+    def predict_games(injuries) -> dict[str, float]:
+        # Clear the last run's files first, so a step that fails can't re-publish older numbers.
+        for kind in ("live", "scores", "players"):
+            (PREDICTIONS_DIR / kind / f"{day.isoformat()}.parquet").unlink(missing_ok=True)
+        preds = predict_date(day, model_source=source.value, engine=engine, injuries=injuries,
+                             snapshot="late")  # fmt: skip
+        if preds.empty:
+            return {}
+        try:
+            _project_players(day, source, engine, injuries)
+        except Exception as e:  # the win chances still go out
+            typer.echo(f"players: projections failed ({type(e).__name__}: {e})", err=True)
+        return dict(zip(preds["game_id"], preds["home_win_prob"].astype(float), strict=True))
+
+    out = os.environ.get("GITHUB_OUTPUT")
+    if upcoming(datetime.now(UTC)).empty:
+        typer.echo(f"late news: no games left to update on {day}")
+        run = job.WatchRun()
+    else:
+        if cloud:
+            _cloud_update(engine, push=False)
+        sync(target=target)
+        run = job.watch(
+            upcoming,
+            lambda now: job.current_report(STAGED_DIR, day, now, store),
+            predict_games,
+            lambda games: _publish_day(day, target, only=games),
+            budget=timedelta(minutes=budget_minutes),
+            interval=timedelta(minutes=interval_minutes),
+        )
+        typer.echo(f"late news: {run.polls} looks, {run.updates} updates, "
+                   f"{len(run.games)} games{', handing off' if run.handoff else ''}")  # fmt: skip
+    if out:
+        with open(out, "a") as f:
+            f.write(f"handoff={'true' if run.handoff else 'false'}\n")
+
+
 @app.command()
 def monitor(
     target: TargetOpt = DbTarget.dev,
@@ -1202,8 +1286,9 @@ def _publish_if_predicted(day: date, target: DbTarget) -> bool:
     return True
 
 
-def _cloud_update(engine) -> None:
-    """Pull staged history, add newly finished games from cdn box scores, push it back."""
+def _cloud_update(engine, push: bool = True) -> None:
+    """Pull staged history, add newly finished games from cdn box scores, push it back (unless
+    ``push`` is off: the late-news job runs next to the daily job and must not overwrite it)."""
     import pandas as pd
 
     from tipoff.config import STAGED_DIR
@@ -1222,8 +1307,10 @@ def _cloud_update(engine) -> None:
         return
     teams, players = ingest_boxscores(todo)
     counts = stage_incremental(teams, players)
-    push_staged(engine)
-    typer.echo(f"cdn box scores: {len(todo)} new games staged {counts}; state pushed")
+    if push:
+        push_staged(engine)
+    typer.echo(f"cdn box scores: {len(todo)} new games staged {counts}"
+               f"{'; state pushed' if push else ''}")  # fmt: skip
 
 
 @app.command()

@@ -153,6 +153,7 @@ Historical ingest (`uv run tipoff ingest`) calls stats.nba.com, which blocks clo
 |---|---|---|
 | 9:05 AM, retried 12:05 PM | `daily` | New box scores and season stats, then today's predictions, projected scores, player lines and season odds, published before tip-off; stops once today is done |
 | 5:50 PM | `daily --refresh` | Re-publishes the games that haven't started with the 5:45 PM injury report |
+| 10:50 AM and 6:05 PM | `late-news` | From 2 hours before a game until tip-off, reads the injury report every 5 minutes and re-publishes that game when its list changes |
 | 11:40 AM and 6:30 PM | `live` | Follows today's games: win chance, player lines, scores and status about every 30 seconds until the last one ends |
 | Daily, about 11:20 AM | `monitor` | Checks published predictions and results against the baselines; opens a `model-health` issue if something is wrong |
 | Mondays, about 7 AM | `retrain` | Refits the game, player and score models; promotes a refit only if it's no worse than what was published over the last 4 weeks; opens an issue otherwise |
@@ -160,7 +161,7 @@ Historical ingest (`uv run tipoff ingest`) calls stats.nba.com, which blocks clo
 | Hourly, about 6 PM to 2 AM | `results-sync` | Scores and finals, as a backstop to `live` |
 | 10:40 AM | `freshness-check` | Fails (and GitHub emails) if a game has no prediction |
 
-GitHub starts scheduled workflows hours late, so Vercel Schedules (`web/vercel.json`) start `daily`, `live` and `freshness-check` at these times through a protected route that dispatches the workflow; their GitHub schedules stay as a backstop. The other jobs run on GitHub's schedule.
+GitHub starts scheduled workflows hours late, so Vercel Schedules (`web/vercel.json`) start `daily`, `late-news`, `live` and `freshness-check` at these times through a protected route that dispatches the workflow; their GitHub schedules stay as a backstop. The other jobs run on GitHub's schedule.
 
 A local fallback for the daily job can be installed on a Mac (`ml/scripts/install_launchd.sh`); it acts only if the cloud job hasn't published. It isn't installed now: the cloud job has run cleanly every day.
 

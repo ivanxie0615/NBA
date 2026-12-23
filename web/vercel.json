@@ -21,6 +21,16 @@
       "timezone": "America/New_York",
       "path": "/api/cron/refresh"
     },
+    "late-news-day": {
+      "schedule": "50 10 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/late-news-day"
+    },
+    "late-news-evening": {
+      "schedule": "5 18 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/late-news-evening"
+    },
     "live-noon": {
       "schedule": "40 11 * * *",
       "timezone": "America/New_York",

@@ -1,0 +1,17 @@
+{
+  "fit_on": "last report 15+ minutes before tip-off, rotation players, 2021-22..2023-24",
+  "play_probs": {
+    "Out": 0.001,
+    "Doubtful": 0.044,
+    "Questionable": 0.618,
+    "Probable": 0.947,
+    "Available": 0.956
+  },
+  "counts": {
+    "Available": 3268,
+    "Doubtful": 135,
+    "Out": 10462,
+    "Probable": 494,
+    "Questionable": 1206
+  }
+}
