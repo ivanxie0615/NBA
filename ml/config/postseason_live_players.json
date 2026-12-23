@@ -1,0 +1,43 @@
+{
+  "show": true,
+  "range_scale": {
+    "pts": 1.0,
+    "reb": 1.0,
+    "ast": 0.96
+  },
+  "selected_on": "2020-21..2024-25",
+  "n_games": 450,
+  "n_player_games": 7153,
+  "pooled": {
+    "m": {
+      "pts_mae": 3.3469,
+      "pts_cover": 0.7978,
+      "reb_mae": 1.3146,
+      "reb_cover": 0.8041,
+      "ast_mae": 0.8756,
+      "ast_cover": 0.8149
+    },
+    "pregame": {
+      "pts_mae": 4.544,
+      "reb_mae": 1.74,
+      "ast_mae": 1.1312
+    },
+    "rate": {
+      "pts_mae": 3.6962,
+      "reb_mae": 1.4504,
+      "ast_mae": 0.9296
+    }
+  },
+  "coverage_later": {
+    "as_is": {
+      "pts": 0.7956,
+      "reb": 0.8041,
+      "ast": 0.8124
+    },
+    "rescaled": {
+      "pts": 0.8081,
+      "reb": 0.8064,
+      "ast": 0.7994
+    }
+  }
+}

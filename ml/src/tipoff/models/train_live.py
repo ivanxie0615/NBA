@@ -3,6 +3,9 @@
 - ``select``: fit each candidate on 2019-20..2023-24, score it on the 2024-25 minute grid next to
   the two baselines (the pregame chance alone; margin and time with no pregame input), write
   ``ml/config/live_model.json`` and ``ml/reports/live_selection_validation.md``, log to MLflow.
+- ``rolling``: the chosen recipe next to live-v1's on 2022-23..2024-25, each season predicted by a
+  fit on the seasons before it, with a game-level bootstrap (Phase 25: a new version needs the
+  pooled gap's interval below zero and a better 2024-25).
 - ``final_test``: the one-time 2025-26 test (fit on 2019-20..2024-25). Never picks anything.
 - ``train_live_champion``: fit on 2019-20..2025-26 and register ``tipoff-live@champion``.
 
@@ -26,6 +29,7 @@ import pandas as pd
 
 from tipoff.config import ML_DIR, REPORTS_DIR, STAGED_DIR
 from tipoff.ingest.pbp import load_pbp
+from tipoff.ingest.pbp_floor import add_floor, stage_floor
 from tipoff.models.final import TestAlreadyRunError
 from tipoff.models.live import (
     LIVE_TEST_SEASON,
@@ -48,18 +52,63 @@ LIVE_MODEL_CONFIG_PATH = ML_DIR / "config" / "live_model.json"
 MARKER_PATH = REPORTS_DIR / f"test_live_{LIVE_TEST_SEASON}.json"
 CANDIDATES: dict[str, dict] = {
     "logistic": {"kind": "logistic", "params": {"C": 10.0}},
+    "logistic-floor": {"kind": "logistic_floor", "params": {"C": 10.0}},
     "lgbm-15": {"kind": "lgbm", "params": {"num_leaves": 15}},
     "lgbm-63": {"kind": "lgbm", "params": {"num_leaves": 63}},
 }
 BASELINES = {"prior": "Pregame chance alone", "no_prior": "Margin and time (no pregame input)"}
-LABELS = {"logistic": "Logistic, time-scaled", "lgbm-15": "LightGBM (15 leaves)",
+V1 = "lgbm-15"  # live-v1's recipe (Phase 20)
+ROLLING_SEASONS = ("2022-23", "2023-24", LIVE_VALID_SEASON)
+LABELS = {"logistic": "Logistic, time-scaled",
+          "logistic-floor": "Logistic + who's on the floor", "lgbm-15": "LightGBM (15 leaves)",
           "lgbm-63": "LightGBM (63 leaves)", **BASELINES}  # fmt: skip
 
 
 def season_rows(seasons: list[str] | tuple[str, ...]) -> pd.DataFrame:
     seasons = list(seasons)
     games = pd.read_parquet(STAGED_DIR / "games.parquet")
-    return training_rows(load_pbp(seasons), load_priors(seasons), games)
+    stage_floor(seasons)
+    return training_rows(add_floor(load_pbp(seasons), seasons), load_priors(seasons), games)
+
+
+def rolling(name: str, against: str = V1, draws: int = 1000) -> dict[str, Any]:
+    """Log loss of two candidates on each of ``ROLLING_SEASONS``, fit on the seasons before it,
+    and the pooled gap (``name`` minus ``against``) with a 95% interval over games."""
+    seasons = [*LIVE_TRAIN_SEASONS, LIVE_VALID_SEASON]
+    rows = {s: season_rows([s]) for s in seasons}
+    out: dict[str, Any] = {"seasons": {}}
+    gaps = []
+    for s in ROLLING_SEASONS:
+        train = pd.concat([rows[q] for q in seasons if q < s], ignore_index=True)
+        grid = minute_grid(rows[s])
+        y = grid["home_win"].to_numpy()
+        loss = {}
+        for k in (name, against):
+            c = CANDIDATES[k]
+            p = LiveModel(c["kind"], dict(c["params"])).fit(train).predict(grid)
+            loss[k] = -(y * np.log(p) + (1 - y) * np.log(1 - p))
+        out["seasons"][s] = {k: round(float(v.mean()), 5) for k, v in loss.items()}
+        gaps.append(pd.DataFrame({"game_id": grid["game_id"], "gap": loss[name] - loss[against]}))
+    by_game = pd.concat(gaps).groupby("game_id")["gap"].agg(["sum", "size"]).to_numpy(float)
+    pick = np.random.default_rng(25).integers(0, len(by_game), (draws, len(by_game)))
+    boot = by_game[pick].sum(axis=1)
+    total = by_game.sum(axis=0)
+    lo, hi = np.quantile(boot[:, 0] / boot[:, 1], [0.025, 0.975])
+    out.update(name=name, against=against, n_games=len(by_game),
+               gap=round(float(total[0] / total[1]), 5),
+               ci=[round(float(lo), 5), round(float(hi), 5)])  # fmt: skip
+    last = out["seasons"][LIVE_VALID_SEASON]
+    out["adopt"] = bool(hi < 0 and last[name] < last[against])
+    return out
+
+
+def _rolling_table(r: dict[str, Any]) -> str:
+    a, b = r["name"], r["against"]
+    rows = "\n".join(f"| {s} | {v[b]:.4f} | {v[a]:.4f} | {v[a] - v[b]:+.4f} |"
+                     for s, v in r["seasons"].items())  # fmt: skip
+    return (f"| Season | {LABELS[b]} (live-v1) | {LABELS[a]} | Gap |\n|---|---:|---:|---:|\n{rows}"
+            f"\n\nPooled over {r['n_games']:,} games: {r['gap']:+.4f} (95% interval over games "
+            f"{r['ci'][0]:+.4f} to {r['ci'][1]:+.4f}).")  # fmt: skip
 
 
 def _score(grid: pd.DataFrame, models: dict[str, LiveModel]) -> dict[str, Any]:
@@ -102,10 +151,13 @@ def select(log_to_mlflow: bool = True) -> dict[str, Any]:
         models[name] = LiveModel(c["kind"], dict(c["params"])).fit(train)
     res = _score(valid, models)
     champion = min(CANDIDATES, key=lambda k: res["overall"][k]["log_loss"])
+    roll = rolling(champion) if champion != V1 else None
+    if roll and not roll["adopt"]:
+        champion = V1  # not clearly better than the version that's live
     cfg = {
         "champion": champion, **CANDIDATES[champion],
         "selected_on": LIVE_VALID_SEASON, "trained_on": list(LIVE_TRAIN_SEASONS),
-        "valid": res["overall"], "valid_split": res["split"],
+        "valid": res["overall"], "valid_split": res["split"], "rolling": roll,
         "n_train_games": int(train["game_id"].nunique()), "n_valid_games": res["n_games"],
     }  # fmt: skip
     LIVE_MODEL_CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n")
@@ -131,7 +183,13 @@ def select(log_to_mlflow: bool = True) -> dict[str, Any]:
         + "\n"
         + "\n".join(lines)
         + "\n\n"
-        "## By minute of the game (log loss)\n\n"
+        + (
+            f"## Against live-v1, season by season\n\nEach season predicted by a fit on the "
+            f"seasons before it.\n\n{_rolling_table(roll)}\n\n"
+            if roll
+            else ""
+        )
+        + "## By minute of the game (log loss)\n\n"
         + _minute_table(valid, res["preds"], keys)
         + "\n\n"
         f"## Calibration: {LABELS[champion]}\n\n"
@@ -140,8 +198,8 @@ def select(log_to_mlflow: bool = True) -> dict[str, Any]:
     )
     if log_to_mlflow:
         setup_mlflow(EXPERIMENT)
-        with mlflow.start_run(run_name="phase20: live model selection"):
-            mlflow.set_tags({"kind": "selection", "phase": "20", "champion": champion})
+        with mlflow.start_run(run_name="phase25: live model selection"):
+            mlflow.set_tags({"kind": "selection", "phase": "25", "champion": champion})
             mlflow.log_params({"train": f"{LIVE_TRAIN_SEASONS[0]}..{LIVE_TRAIN_SEASONS[-1]}",
                                "valid": LIVE_VALID_SEASON, "n_train_games": cfg["n_train_games"],
                                "n_valid_games": res["n_games"]})  # fmt: skip
@@ -173,15 +231,19 @@ def final_test(force: bool = False, log_to_mlflow: bool = True) -> dict[str, Any
     train = season_rows([*LIVE_TRAIN_SEASONS, LIVE_VALID_SEASON])
     test = minute_grid(season_rows([LIVE_TEST_SEASON]))
     models = {k: LiveModel(k).fit(train) for k in BASELINES}
+    keys = ["prior", "no_prior", "champion"]
+    if cfg["champion"] != V1:  # a new version is scored next to the one it replaces
+        models[V1] = LiveModel(CANDIDATES[V1]["kind"], dict(CANDIDATES[V1]["params"])).fit(train)
+        keys.insert(2, V1)
     models["champion"] = _from_config(cfg).fit(train)
     res = _score(test, models)
-    keys = ["prior", "no_prior", "champion"]
     LABELS["champion"] = f"**{LABELS[cfg['champion']]}**"
     y = test["home_win"].to_numpy()
     (REPORTS_DIR / f"test_live_{LIVE_TEST_SEASON}.md").write_text(
         f"# Live win probability: test on {LIVE_TEST_SEASON}\n\n"
-        f"Run once, after selection ({LABELS[cfg['champion']]}, picked on {LIVE_VALID_SEASON}). "
-        f"Fit on {LIVE_TRAIN_SEASONS[0]}..{LIVE_VALID_SEASON}; scored on every {LIVE_TEST_SEASON} "
+        f"Run once per version, after selection ({LABELS[cfg['champion']]}, picked on "
+        f"{LIVE_VALID_SEASON}). Fit on {LIVE_TRAIN_SEASONS[0]}..{LIVE_VALID_SEASON}; scored on "
+        f"every {LIVE_TEST_SEASON} "
         f"game's state at each minute ({res['n_games']:,} games, {res['n_states']:,} states).\n\n"
         "| Model | Log loss | Brier | Regular | Postseason |\n|---|---:|---:|---:|---:|\n"
         + "\n".join(
@@ -234,7 +296,7 @@ def fit_through(seasons: list[str], version: str) -> LiveModel:
     return model
 
 
-def train_live_champion(version: str = "live-v1") -> dict[str, Any]:
+def train_live_champion(version: str = "live-v2") -> dict[str, Any]:
     """Fit on 2019-20..2025-26 and register it as tipoff-live@champion."""
     seasons = [*LIVE_TRAIN_SEASONS, LIVE_VALID_SEASON, LIVE_TEST_SEASON]
     model = fit_through(seasons, version)

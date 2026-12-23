@@ -207,9 +207,15 @@ def game_lines(doc: dict[str, Any], box: pd.DataFrame) -> tuple[pd.DataFrame | N
     return grid, "ok"
 
 
-def stage_player_lines(seasons: list[str], out_dir=None, progress=None) -> dict[str, int]:
+POSTSEASON = "_postseason"  # file name suffix: play-in and playoff games are staged apart
+
+
+def stage_player_lines(seasons: list[str], out_dir=None, progress=None,
+                       postseason: bool = False) -> dict[str, int]:  # fmt: skip
     """Regular-season games' minute-grid player lines from the cached play-by-play (never fetches),
-    one parquet per season. Returns counts: ok, missing (no cached document), stats, minutes."""
+    one parquet per season; with ``postseason``, the play-in and playoff games instead, in files of
+    their own (the live player model trains on the regular season only). Returns counts: ok,
+    missing (no cached document), stats, minutes."""
     import gzip
     import json
 
@@ -220,8 +226,10 @@ def stage_player_lines(seasons: list[str], out_dir=None, progress=None) -> dict[
     games = pd.read_parquet(STAGED_DIR / "games.parquet")
     pg = pd.read_parquet(STAGED_DIR / "player_games.parquet")
     counts = {"ok": 0, "no_pbp": 0, "missing": 0, "stats": 0, "minutes": 0}
+    prefixes = ("004", "005") if postseason else ("002",)
+    suffix = POSTSEASON if postseason else ""
     for season in seasons:
-        ids = games[(games["season"] == season) & games["game_id"].str.startswith("002")]
+        ids = games[(games["season"] == season) & games["game_id"].str[:3].isin(prefixes)]
         frames = []
         box_by = dict(tuple(pg[pg["game_id"].isin(ids["game_id"])].groupby("game_id")))
         for i, gid in enumerate(sorted(ids["game_id"])):
@@ -237,12 +245,12 @@ def stage_player_lines(seasons: list[str], out_dir=None, progress=None) -> dict[
                 progress(f"player lines {season}: {i + 1}/{len(ids)}")
         if frames:
             out_dir.mkdir(parents=True, exist_ok=True)
-            pd.concat(frames, ignore_index=True).to_parquet(out_dir / f"{season}.parquet",
+            pd.concat(frames, ignore_index=True).to_parquet(out_dir / f"{season}{suffix}.parquet",
                                                             index=False)  # fmt: skip
     return counts
 
 
-def load_player_lines(seasons: list[str], root=None) -> pd.DataFrame:
+def load_player_lines(seasons: list[str], root=None, postseason: bool = False) -> pd.DataFrame:
     root = root or _lines_dir()
-    return pd.concat([pd.read_parquet(root / f"{s}.parquet") for s in seasons
-                      if (root / f"{s}.parquet").exists()], ignore_index=True)  # fmt: skip
+    paths = [root / f"{s}{POSTSEASON if postseason else ''}.parquet" for s in seasons]
+    return pd.concat([pd.read_parquet(p) for p in paths if p.exists()], ignore_index=True)

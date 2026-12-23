@@ -121,6 +121,9 @@ def ingest(
             return
         res = stage_pbp(games, progress=verbose)
         typer.echo("pbp: " + ", ".join(f"{n} {k}" for k, n in res.items()))
+        from tipoff.ingest.pbp_floor import stage_floor
+
+        typer.echo(f"floor: who's on it in {stage_floor(season_list)} new games")
 
 
 @app.command()
@@ -334,6 +337,23 @@ def evaluate(
     """Final evaluation on the test season (once) and the monthly walk-forward backtest."""
     from tipoff.evaluate.metrics import to_markdown
     from tipoff.models.final import TestAlreadyRunError, final_test, walk_forward
+
+    if postseason and live_player:
+        from tipoff.models import postseason_live_players as plive
+
+        if test:
+            try:
+                res = plive.final_test(force=force_retest)
+            except TestAlreadyRunError as e:
+                raise typer.BadParameter(str(e), param_hint="--test") from e
+        else:
+            res = plive.validate(refresh=True)
+        for name, m in res["overall" if test else "pooled"].items():
+            typer.echo(f"{'live model' if name == 'm' else name}: "
+                       + ", ".join(f"{k} {v:.3f}" for k, v in m.items()))  # fmt: skip
+        if not test:
+            typer.echo(f"show: {res['show']}, range scale: {res['range_scale']}")
+        return
 
     if live_player:
         if not test:
@@ -712,6 +732,7 @@ def backfill(
 
         from tipoff.config import STAGED_DIR
         from tipoff.ingest.pbp import load_pbp
+        from tipoff.ingest.pbp_floor import add_floor, stage_floor
         from tipoff.models.live import LIVE_TEST_SEASON, LIVE_TRAIN_SEASONS, LIVE_VALID_SEASON
         from tipoff.models.train_live import fit_through, load_live_champion
         from tipoff.predict.live import backfill_charts, pregame_picks, write_charts
@@ -733,7 +754,8 @@ def backfill(
             else:
                 raise typer.BadParameter(f"{season} is in the live model's training data",
                                          param_hint="--seasons")  # fmt: skip
-            rows = load_pbp([season])
+            stage_floor([season])
+            rows = add_floor(load_pbp([season]), [season])
             picks = pregame_picks(engine, rows["game_id"].unique().tolist())
             charts = backfill_charts(rows, picks, results, model)
             ids = list(charts)
@@ -965,8 +987,9 @@ def live(
     from datetime import timedelta
 
     from tipoff.db import get_engine
+    from tipoff.ingest.pbp_floor import ratings_now
     from tipoff.predict.live import run_live
-    from tipoff.state import pull_live_champion, pull_live_player_champion
+    from tipoff.state import pull_live_champion, pull_live_player_champion, pull_player_games
 
     logging.basicConfig(level=logging.INFO if verbose else logging.WARNING,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")  # fmt: skip
@@ -974,8 +997,13 @@ def live(
     model, info = pull_live_champion(engine)
     pulled = pull_live_player_champion(engine)
     player_model = pulled[0] if pulled else None
+    try:
+        ratings = ratings_now(pull_player_games(engine))
+    except Exception as e:  # the charts still run, with both fives counted as even
+        typer.echo(f"live: no player ratings ({type(e).__name__}: {e})")
+        ratings = None
     run = run_live(engine, model, interval=interval, budget=timedelta(minutes=budget_minutes),
-                   player_model=player_model)  # fmt: skip
+                   player_model=player_model, ratings=ratings)  # fmt: skip
     typer.echo(f"live ({info.get('model_version')}): {run.loops} updates, {run.written} rows, "
                f"{len(run.finished)} games finished"
                + (f", {run.player_lines} player-line rows" if player_model else

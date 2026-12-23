@@ -77,9 +77,11 @@ def player_rows(doc: dict[str, Any], proj: pd.DataFrame, home_team_id: int) -> p
 
 
 def lines(doc: dict[str, Any], proj: pd.DataFrame, home_team_id: int, model,
-          final: bool = False, inactive: set[int] | None = None) -> dict:  # fmt: skip
+          final: bool = False, inactive: set[int] | None = None,
+          range_scale: dict[str, float] | None = None) -> dict:  # fmt: skip
     """The ``live_player_lines`` values for a game. When ``final``, the projection is the line.
-    ``inactive`` players who haven't appeared are ``out``: their line is zero and stays there."""
+    ``inactive`` players who haven't appeared are ``out``: their line is zero and stays there.
+    ``range_scale``: per stat, what the ranges' width is multiplied by (play-in and playoffs)."""
     st = game_state(doc)
     rows = player_rows(doc, proj, home_team_id)
     pred = None if final else model.predict(rows)
@@ -98,8 +100,10 @@ def lines(doc: dict[str, Any], proj: pd.DataFrame, home_team_id: int, model,
                 p[f"proj{cap}"] = p[f"proj{cap}Lo"] = p[f"proj{cap}Hi"] = now
             else:
                 p[f"proj{cap}"] = round(float(pred.loc[i, s]), 1)
-                p[f"proj{cap}Lo"] = round(float(pred.loc[i, f"{s}_lo"]), 1)
-                p[f"proj{cap}Hi"] = round(float(pred.loc[i, f"{s}_hi"]), 1)
+                mid, f = float(pred.loc[i, s]), (range_scale or {}).get(s, 1.0)
+                lo = max(mid - f * (mid - float(pred.loc[i, f"{s}_lo"])), now)
+                hi = mid + f * (float(pred.loc[i, f"{s}_hi"]) - mid)
+                p[f"proj{cap}Lo"], p[f"proj{cap}Hi"] = round(lo, 1), round(hi, 1)
         players.append(p)
     return {"period": int(st["period"]), "clock": float(st["clock"]), "is_final": final,
             "players": players}  # fmt: skip

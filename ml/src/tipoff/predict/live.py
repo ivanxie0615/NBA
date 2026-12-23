@@ -7,13 +7,17 @@ the result) and drop out. Its only data source is cdn.nba.com's live JSON.
 
 Every chart starts at tip-off from the **published pregame pick** (``current_game_predictions``);
 a game without one is skipped. The website only reads these rows.
+
+Since live-v2 (Phase 25) the chance also knows who's on the floor (``ingest/pbp_floor.py``), from
+the same play-by-play and each player's rating before today (``ratings``, from the staged box
+scores). Without ratings both fives count as even and the chart goes on.
 """
 
 from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -26,6 +30,8 @@ from tipoff.ingest.cdn_box import BOX_URL
 from tipoff.ingest.http import PermanentHTTPError, TransientHTTPError, get_cdn_json
 from tipoff.ingest.nba_cdn import SCOREBOARD_URL, parse_scoreboard
 from tipoff.ingest.pbp import PBP_URL, parse_pbp
+from tipoff.ingest.pbp_floor import floor_at_plays
+from tipoff.models.postseason_live_players import range_scale, shown
 from tipoff.predict.live_players import inactive_players, write_lines
 from tipoff.predict.live_players import lines as live_lines
 
@@ -147,11 +153,12 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
         minutes=340), lookahead: timedelta = timedelta(minutes=20),
         fetch: Callable[[str], dict] = get_cdn_json, clock: Callable[[], datetime] = lambda:
         datetime.now(UTC), sleep: Callable[[float], None] = time.sleep,
-        player_model=None) -> LiveRun:  # fmt: skip
+        player_model=None, ratings: Mapping[int, float] | None = None) -> LiveRun:  # fmt: skip
     """Loop until today's games are all final (or none is due before the budget runs out).
-    With ``player_model``, regular-season games with published player projections also get their
-    players' live lines (Phase 22) from the same play-by-play document; a failure there never
-    stops the win probability."""
+    With ``player_model``, games with published player projections also get their players' live
+    lines (Phase 22; the play-in and playoffs since Phase 25) from the same play-by-play document;
+    a failure there never stops the win probability. ``ratings``: each player's lineup rating
+    before today, for who's on the floor."""
     run = LiveRun()
     start = clock()
     deadline = start + budget
@@ -188,6 +195,8 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
             final = g.status == "final"
             if not final and len(rows) and seen.get(g.game_id) == int(rows["order"].iloc[-1]):
                 continue  # nothing new
+            if ratings:
+                rows = _with_floor(rows, doc, g, ratings)
             home_won = None
             if final:
                 home_won = int(g.home_score) > int(g.away_score)
@@ -206,6 +215,7 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
                         player_model,
                         final,
                         inactive.get(g.game_id),
+                        None if g.game_id.startswith("002") else range_scale(),
                     )
                 except Exception:
                     log.exception("player lines for %s", g.game_id)
@@ -237,6 +247,16 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
         sleep(interval)
 
 
+def _with_floor(rows: pd.DataFrame, doc: dict, game, ratings: Mapping[int, float]) -> pd.DataFrame:
+    """The states with ``floor``; as they are (even fives) if the lineups can't be read."""
+    try:
+        floor = floor_at_plays(doc, int(game.home_team_id), int(game.away_team_id), ratings)
+        return rows.merge(floor, on="order", how="left").fillna({"floor": 0.0})
+    except Exception:
+        log.exception("who's on the floor in %s", game.game_id)
+        return rows
+
+
 def _inactive(fetch: Callable[[str], dict], game_id: str) -> set[int] | None:
     """Who isn't dressed, from the game's box score. None (try again with the next update) when it
     isn't up yet or can't be read: the lines are written either way."""
@@ -250,10 +270,12 @@ def _inactive(fetch: Callable[[str], dict], game_id: str) -> set[int] | None:
 
 
 def _projections(engine: Engine, todo: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Published player projections for today's regular-season games still to be written."""
+    """Published player projections for today's games still to be written (play-in and playoff
+    games only if the lines passed their check on past postseasons)."""
     from tipoff.predict.live_players import published_projections
 
-    ids = todo.loc[todo["game_id"].str.startswith("002"), "game_id"].tolist()
+    prefixes = ("002", "004", "005") if shown() else ("002",)
+    ids = todo.loc[todo["game_id"].str[:3].isin(prefixes), "game_id"].tolist()
     try:
         return published_projections(engine, ids)
     except Exception:
@@ -263,7 +285,8 @@ def _projections(engine: Engine, todo: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 def backfill_charts(pbp_rows: pd.DataFrame, picks: dict[str, float], results: dict[str, bool],
                     model) -> dict[str, dict]:  # fmt: skip
-    """Charts for finished games from staged play-by-play (``ingest/pbp.load_pbp``)."""
+    """Charts for finished games from staged play-by-play (``ingest/pbp.load_pbp``, with who's on
+    the floor from ``ingest/pbp_floor.add_floor``)."""
     out = {}
     for gid, rows in pbp_rows.sort_values(["game_id", "order"]).groupby("game_id", sort=False):
         if gid in picks and gid in results:

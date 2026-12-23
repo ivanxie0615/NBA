@@ -558,5 +558,23 @@ Notes:
 - Rehearsed on dev with 2026-12-23's games and a simulated scratch of the Lakers' top scorer: 61% to 50%, his line gone, only that game re-published (dev put back afterwards).
 - No migration.
 
+## Phase 25: Known weak spots
+Three weak spots on the list (the user's request, 2026-12-22): live player lines off in the playoffs, season odds behind the standings-only baseline on two events, and a live win chance that ignored fouls, lineups and a star leaving hurt. Each judged on seasons up to 2024-25 with a rule fixed beforehand.
+
+- [x] Live player lines on past postseasons (`tipoff evaluate --postseason --live-player`): better than both baselines on every stat in all five; on for play-in and playoff games
+- [x] Season odds with the game model's view of each team (`ml/reports/season_game_model_study.md`): not adopted, the odds stay as they are
+- [x] Live win probability with who's on the floor (`ingest/pbp_floor.py`): adopted as `live-v2`
+- [x] Fouls and a missing star in the live win probability (`ml/reports/live_floor_study.md`): no measurable gain, not adopted
+- [x] Docs (ML_PLAN 6b, 6e, 6f; ARCHITECTURE; the site's docs pages; README; CLAUDE.md)
+- [ ] Deploy: push the code first, then `tipoff state push --what live-champion --target prod` (the old code can't run `live-v2`), and check a game night
+- [ ] The user's call: score the new versions once on 2025-26 (`evaluate --test --live --force-retest`, `evaluate --test --postseason --live-player`)
+
+Notes:
+- `live-v2` gains 0.0024 log loss (95% interval 0.0006 to 0.0043) over 2022-23..2024-25, close to half of it from going back to the time-scaled logistic. On 2024-25 alone it's 0.0005.
+- The feed never lists the starters. Between periods it records changes against the five who ended the last one, so once all ten are known (about six minutes in) substitutions are enough. An earlier version guessed that the starters open the third quarter and was wrong half the time.
+- `data/staged/pbp_players/{season}_postseason.parquet` holds the playoff player lines, apart from the regular season's so training never picks them up.
+- Past charts still come from `live-v1`; `backfill --what live` would redraw them, and never replaces one written live.
+- No migration.
+
 ## Later ideas
 - (none yet)

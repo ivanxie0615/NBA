@@ -1,12 +1,11 @@
-While a regular-season game is on, the player tables on its page go live. Each projected player's
+While a game is on, the player tables on its page go live. Each projected player's
 points, rebounds and assists so far are in bold, and under each one is where he's now projected to
 finish, with an 80% range. They update about every 30 seconds, on the same beat as the
 [live win probability](/docs/live-win-probability). A dot marks the players on the floor, and five
 or six fouls are flagged next to the name.
 
 Only the eight players per team who got a [pregame projection](/docs/player-projections) are
-shown, and only in the regular season: the live model hasn't been checked on playoff games, so
-those pages keep the pregame lines while the game is on.
+shown.
 
 ## Where the numbers come from
 
@@ -64,6 +63,22 @@ better):
 It beat both baselines in every quarter and in overtime. The gain grows as the game goes on: in
 the first quarter it misses points by 4.6 against 4.7, in the fourth by 1.5 against 2.2. The 80%
 ranges held the final line 80.8% of the time for points, 81.1% for rebounds and 80.0% for assists.
+
+## In the playoffs
+
+The model learns from regular-season games only, and playoff rotations are different, so it was
+checked before it was switched on for the play-in and playoffs. On five past postseasons (2020-21 to
+2024-25, 450 games, 7,153 player-games), each predicted by a model trained on the regular seasons up
+to it, average miss on the final line:
+
+| | Points | Rebounds | Assists |
+| --- | --- | --- | --- |
+| Pregame line alone | 4.54 | 1.74 | 1.13 |
+| So far plus pregame rate | 3.70 | 1.45 | 0.93 |
+| **The live model** | **3.35** | **1.32** | **0.88** |
+
+It beat both baselines on every stat in each of the five. The ranges held 80% of final lines for
+points and rebounds and 81% for assists as they were; only the assists range is narrowed slightly.
 
 ## What it doesn't know
 

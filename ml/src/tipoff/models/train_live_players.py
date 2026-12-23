@@ -71,12 +71,15 @@ def season_rows(seasons: list[str] | tuple[str, ...], step: int = 1) -> pd.DataF
     return training_rows(lines, load_pregame(), state, games).reset_index(drop=True)
 
 
-def fit_recipe(cfg: dict[str, Any], seasons: list[str] | tuple[str, ...]) -> LivePlayerModel:
+def fit_recipe(cfg: dict[str, Any], seasons: list[str] | tuple[str, ...],
+               held: LivePlayerModel | None = None) -> LivePlayerModel:  # fmt: skip
     """The recipe on ``seasons``: point and quantile models on all of them, the ranges' correction
-    from a fit on all but the last, scored on the last."""
+    from a fit on all but the last, scored on the last. ``held``: that fit, when it's already
+    there (a walk-forward's model for the season before)."""
     seasons = list(seasons)
-    held = LivePlayerModel(cfg["kind"], dict(cfg["params"]))
-    held.fit(season_rows(seasons[:-1], TRAIN_STEP))
+    if held is None:
+        held = LivePlayerModel(cfg["kind"], dict(cfg["params"]))
+        held.fit(season_rows(seasons[:-1], TRAIN_STEP))
     scale = held.calibrate(season_rows(seasons[-1:], TRAIN_STEP))
     model = LivePlayerModel(cfg["kind"], dict(cfg["params"]))
     model.fit(season_rows(seasons, TRAIN_STEP))

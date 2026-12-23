@@ -1,8 +1,8 @@
 {
-  "champion": "lgbm-15",
-  "kind": "lgbm",
+  "champion": "logistic-floor",
+  "kind": "logistic_floor",
   "params": {
-    "num_leaves": 15
+    "C": 10.0
   },
   "selected_on": "2024-25",
   "trained_on": [
@@ -24,6 +24,10 @@
     "logistic": {
       "log_loss": 0.4562,
       "brier": 0.15216
+    },
+    "logistic-floor": {
+      "log_loss": 0.45568,
+      "brier": 0.15208
     },
     "lgbm-15": {
       "log_loss": 0.45614,
@@ -47,6 +51,10 @@
       "regular": 0.45178,
       "postseason": 0.51622
     },
+    "logistic-floor": {
+      "regular": 0.45151,
+      "postseason": 0.5124
+    },
     "lgbm-15": {
       "regular": 0.45187,
       "postseason": 0.51408
@@ -55,6 +63,31 @@
       "regular": 0.45206,
       "postseason": 0.51453
     }
+  },
+  "rolling": {
+    "seasons": {
+      "2022-23": {
+        "logistic-floor": 0.49038,
+        "lgbm-15": 0.49211
+      },
+      "2023-24": {
+        "logistic-floor": 0.45468,
+        "lgbm-15": 0.45981
+      },
+      "2024-25": {
+        "logistic-floor": 0.45568,
+        "lgbm-15": 0.45614
+      }
+    },
+    "name": "logistic-floor",
+    "against": "lgbm-15",
+    "n_games": 3953,
+    "gap": -0.00244,
+    "ci": [
+      -0.00433,
+      -0.00062
+    ],
+    "adopt": true
   },
   "n_train_games": 5991,
   "n_valid_games": 1315

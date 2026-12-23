@@ -75,6 +75,7 @@ uv run tipoff evaluate --postseason     # the win model on the 2016-17..2024-25 
 uv run tipoff evaluate --test --postseason   # the win model's one-time 2025-26 postseason test (already run)
 uv run tipoff evaluate --postseason --score  # projected score on past postseasons -> ml/config/postseason_score.json
 uv run tipoff evaluate --postseason --player # player projections on past postseasons -> ml/config/postseason_players.json
+uv run tipoff evaluate --postseason --live-player    # live player lines on past postseasons -> ml/config/postseason_live_players.json
 uv run tipoff evaluate --test --postseason --player  # the playoff player lines' one-time 2025-26 test (already run)
 uv run tipoff evaluate --test --postseason --score  # the projected score's one-time 2025-26 postseason test (already run)
 uv run tipoff train --only champion    # fit on all games, register tipoff-game@champion
@@ -97,9 +98,9 @@ uv run tipoff simulate [--date today] [--target prod]   # season odds -> season_
 uv run tipoff simulate --backtest      # score the simulator on 2021-22..2024-25, regular season and postseason (MLflow + reports)
 uv run tipoff backfill --what odds [--target prod]   # season odds for every day this season
 uv run tipoff backfill --what scores [--target prod] # projected scores, weekly walk-forward (2025-26 and this season)
-uv run tipoff ingest --source pbp      # cdn.nba.com play-by-play since 2019-20 for the live model (cached gzipped; not part of all)
+uv run tipoff ingest --source pbp      # cdn.nba.com play-by-play since 2019-20 for the live model, and who's on the floor (cached gzipped; not part of all)
 uv run tipoff train --only live        # live win probability: pick the model on 2024-25 -> ml/config/live_model.json
-uv run tipoff evaluate --test --live   # the live model's one-time 2025-26 test (already run)
+uv run tipoff evaluate --test --live   # the live model's one-time 2025-26 test (already run, for live-v1)
 uv run tipoff train --only live-champion   # fit on 2019-20..2025-26, register tipoff-live@champion
 uv run tipoff backfill --what live [--target prod]  # win-probability charts for finished games (2025-26 and this season)
 uv run tipoff train --only live-player # live player lines: pick the model on 2024-25 -> ml/config/live_player_model.json

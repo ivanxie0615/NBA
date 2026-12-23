@@ -110,6 +110,16 @@ def pull_staged(engine: Engine, staged_dir: Path = STAGED_DIR) -> dict[str, Any]
     return meta
 
 
+def pull_player_games(engine: Engine) -> Any:
+    """The box scores in the stored ``staged`` history, read in memory (nothing is written to
+    disk: the game-night job only needs today's player ratings)."""
+    import pandas as pd
+
+    data, _ = pull(engine, "staged")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        return pd.read_parquet(io.BytesIO(tar.extractfile("player_games.parquet").read()))
+
+
 def push_champion(engine: Engine, model: Any, info: dict[str, Any]) -> str:
     buf = io.BytesIO()
     joblib.dump(model, buf)

@@ -82,8 +82,7 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
           ? `${shortDate(game.gameDate)} · Postponed`
           : `${shortDate(game.gameDate)} · ${tipoffET(game.tipoffUtc) ?? "Time TBD"}`;
   const elo = game.prediction?.eloHomeWinProb ?? null;
-  // Live lines cover the regular season; a playoff game keeps its pregame ones while it's on.
-  const liveLines = game.status === "live" && !game.series;
+  const liveLines = game.status === "live";
 
   return (
     <article className="breakdown">

@@ -10,6 +10,9 @@ season (``predict/backfill.backfill_predictions``, what the published picks foll
 season for the postseason (``backfill_postseason``). No row's prior comes from a model that saw
 its game.
 
+Phase 25 adds the **floor**: how much stronger the home five on the floor is than the away five
+(``ingest/pbp_floor.py``, from plays so far and players' earlier games).
+
 Evaluation is on a grid: each game's state at every minute of play (0, 1, ..., 47, then the end of
 each overtime minute), so every game and every minute weigh the same. Training weighs each game
 the same however many plays it has.
@@ -76,13 +79,15 @@ def _prior_probit(prior: pd.Series | np.ndarray) -> np.ndarray:
 
 def model_inputs(state: pd.DataFrame) -> pd.DataFrame:
     """The model's columns from a game state: ``margin`` (home minus away), ``seconds_left``,
-    ``possession`` (+1 home, -1 away, 0 unknown), ``period`` and ``prior``. Usable live."""
+    ``possession`` (+1 home, -1 away, 0 unknown), ``period`` and ``prior``; ``floor`` (home five's
+    strength minus the away five's) counts as even when it isn't there. Usable live."""
     t = state["seconds_left"].to_numpy(dtype=float)
     m = (state["home_score"] - state["away_score"]).to_numpy(dtype=float)
     p = state["possession"].to_numpy(dtype=float)
     share = np.clip(t / REGULATION, 0, 1) * (state["period"].to_numpy() <= 4)
     root = np.sqrt(t + 15.0)  # seconds; keeps the last seconds finite
     q = _prior_probit(state["prior"])
+    floor = state["floor"].to_numpy(dtype=float) if "floor" in state else np.zeros(len(state))
     return pd.DataFrame({
         "margin": m, "seconds_left": t, "possession": p, "share_left": share,
         "overtime": (state["period"].to_numpy() > 4).astype(float),
@@ -90,6 +95,8 @@ def model_inputs(state: pd.DataFrame) -> pd.DataFrame:
         "margin_scaled": m / root,
         "possession_scaled": p / root,
         "prior_scaled": q * np.sqrt(share),
+        # A stronger five is worth points per second still to play, over the margin's spread.
+        "floor_scaled": floor * root,
     }, index=state.index)  # fmt: skip
 
 
@@ -128,6 +135,7 @@ def minute_grid(rows: pd.DataFrame) -> pd.DataFrame:
 
 
 SCALED = ["margin_scaled", "possession_scaled", "prior_scaled"]
+FLOOR = [*SCALED, "floor_scaled"]
 NO_PRIOR = ["margin_scaled", "possession_scaled"]
 TREE = ["margin", "seconds_left", "possession", "share_left", "overtime", "prior_probit",
         "margin_scaled", "prior_scaled"]  # fmt: skip
@@ -135,8 +143,9 @@ TREE = ["margin", "seconds_left", "possession", "share_left", "overtime", "prior
 
 @dataclass
 class LiveModel:
-    """A fitted live model: ``kind`` is ``logistic``, ``no_prior`` (the margin-and-time baseline),
-    ``lgbm`` or ``prior`` (the pregame chance alone)."""
+    """A fitted live model: ``kind`` is ``logistic``, ``logistic_floor`` (with who's on the floor),
+    ``no_prior`` (the margin-and-time baseline), ``lgbm`` or ``prior`` (the pregame chance
+    alone)."""
 
     kind: str
     params: dict = field(default_factory=dict)
@@ -145,14 +154,15 @@ class LiveModel:
 
     @property
     def columns(self) -> list[str]:
-        return {"logistic": SCALED, "no_prior": NO_PRIOR, "lgbm": TREE}.get(self.kind, [])
+        kinds = {"logistic": SCALED, "logistic_floor": FLOOR, "no_prior": NO_PRIOR, "lgbm": TREE}
+        return kinds.get(self.kind, [])
 
     def fit(self, rows: pd.DataFrame) -> LiveModel:
         if self.kind == "prior":
             return self
         X = model_inputs(rows)[self.columns]
         y, w = rows["home_win"].to_numpy(), rows["weight"].to_numpy()
-        if self.kind in ("logistic", "no_prior"):
+        if self.kind in ("logistic", "logistic_floor", "no_prior"):
             from sklearn.linear_model import LogisticRegression
 
             self.estimator = LogisticRegression(C=self.params.get("C", 10.0), max_iter=2000)
