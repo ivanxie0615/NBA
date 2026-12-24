@@ -128,7 +128,7 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
                 ` Simple Elo baseline: ${game.away.abbr} ${pct(1 - elo)} · ${game.home.abbr} ${pct(elo)}.`}{" "}
               {game.prediction?.source === "backfill"
                 ? "This is a walk-forward backtest: a model trained only on games before that week."
-                : "Published before tip-off from data available that morning."}
+                : "Published before tip-off, using only what was known by then."}
             </p>
             <h3 className="breakdown__h3">Why</h3>
             <FactorBars game={game} limit={5} />

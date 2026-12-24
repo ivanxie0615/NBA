@@ -277,7 +277,7 @@ export function ResultsView({
                     <p className="results__muted results__small">
                       {game.prediction.source === "backfill"
                         ? "A walk-forward backtest: a model trained only on games before that week."
-                        : "Published before tip-off from data available that morning."}{" "}
+                        : "Published before tip-off, using only what was known by then."}{" "}
                       Step sizes are approximate.
                     </p>
                   )}

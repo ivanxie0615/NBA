@@ -550,12 +550,13 @@ Follow the injury report until tip-off instead of stopping at 17:45 ET (the user
 - [x] Chance of playing by status measured just before tip-off (`ml/config/injury_late_play_probs.json`)
 - [x] Workflow `late-news.yml` and Vercel Schedules (10:50 and 18:05 ET)
 - [x] Docs (ML_PLAN, ARCHITECTURE, the site's docs pages, README, CLAUDE.md)
-- [ ] Deploy, and check the first night on prod
+- [x] Deploy, and check the first night on prod (2026-12-23)
 
 Notes:
 - The gain is in the player lines (minutes −0.042 ± 0.011, points −0.021 ± 0.006, and no line for someone ruled out), not the win chances (−0.0008 ± 0.0017 log loss). A partial run of the study had suggested a real win-chance gain; the full one didn't.
 - Day games matter too: until now they only ever saw the 09:00 report.
 - Rehearsed on dev with 2026-12-23's games and a simulated scratch of the Lakers' top scorer: 61% to 50%, his line gone, only that game re-published (dev put back afterwards).
+- First night on prod (15 games): 50 looks, 9 rounds of updates, all 15 games covered, every last update before the scheduled tip-off. Beyond each game's first look, news moved 7 games' picks, by 3.6 points at most in one update. In the 12 games finished when checked, nobody ruled out still had a line; three projected players sat out while active, which no report shows. That night's 22:15 ET `results-sync` failed on a one-off 403 from cdn.nba.com's schedule; the live job kept scores current.
 - No migration.
 
 ## Phase 25: Known weak spots
@@ -567,7 +568,7 @@ Three weak spots on the list (the user's request, 2026-12-22): live player lines
 - [x] Fouls and a missing star in the live win probability (`ml/reports/live_floor_study.md`): no measurable gain, not adopted
 - [x] Docs (ML_PLAN 6b, 6e, 6f; ARCHITECTURE; the site's docs pages; README; CLAUDE.md)
 - [x] Deploy (2026-12-23): code pushed first (`c4b64ec`, CI green, Vercel live), then `tipoff state push --what live-champion --target prod` (the old code can't run `live-v2`)
-- [ ] Check the first game night on prod
+- [x] Check the first game night on prod (2026-12-23)
 - [ ] The user's call: score the new versions once on 2025-26 (`evaluate --test --live --force-retest`, `evaluate --test --postseason --live-player`)
 
 Notes:
@@ -575,6 +576,7 @@ Notes:
 - The feed never lists the starters. Between periods it records changes against the five who ended the last one, so once all ten are known (about six minutes in) substitutions are enough. An earlier version guessed that the starters open the third quarter and was wrong half the time.
 - `data/staged/pbp_players/{season}_postseason.parquet` holds the playoff player lines, apart from the regular season's so training never picks them up.
 - Past charts still come from `live-v1`; `backfill --what live` would redraw them, and never replaces one written live.
+- First night on prod, checked with 12 of 15 games final and 3 on: all 15 charts on `live-v2`, final scores right. Replaying the 12 with the prod model gives the stored charts only with who's on the floor (average gap at most 0.0005; 0.003 to 0.028 without), so the lineups were used. 3 of about 190 players' final live lines differ from the box score by one rebound or assist, most likely corrections after the final update.
 - No migration.
 
 ## Later ideas
