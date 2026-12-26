@@ -569,13 +569,14 @@ Three weak spots on the list (the user's request, 2026-12-22): live player lines
 - [x] Docs (ML_PLAN 6b, 6e, 6f; ARCHITECTURE; the site's docs pages; README; CLAUDE.md)
 - [x] Deploy (2026-12-23): code pushed first (`c4b64ec`, CI green, Vercel live), then `tipoff state push --what live-champion --target prod` (the old code can't run `live-v2`)
 - [x] Check the first game night on prod (2026-12-23)
-- [ ] The user's call: score the new versions once on 2025-26 (`evaluate --test --live --force-retest`, `evaluate --test --postseason --live-player`)
+- [x] The new versions scored once on 2025-26 (the user's decision, 2026-12-24)
 
 Notes:
 - `live-v2` gains 0.0024 log loss (95% interval 0.0006 to 0.0043) over 2022-23..2024-25, close to half of it from going back to the time-scaled logistic. On 2024-25 alone it's 0.0005.
 - The feed never lists the starters. Between periods it records changes against the five who ended the last one, so once all ten are known (about six minutes in) substitutions are enough. An earlier version guessed that the starters open the third quarter and was wrong half the time.
 - `data/staged/pbp_players/{season}_postseason.parquet` holds the playoff player lines, apart from the regular season's so training never picks them up.
 - Past charts still come from `live-v1`; `backfill --what live` would redraw them, and never replaces one written live.
+- One-time 2025-26 tests (2026-12-24): `live-v2` 0.4453 log loss against 0.4477 for live-v1, the validation gap again but not significant on one season (−0.0060 to +0.0011); live-v1's report is kept as `test_live_2025-26_v1`. Playoff live lines 3.10 / 1.31 / 0.84 against 3.48 / 1.43 / 0.90 for so far plus rate, ranges 80 to 82%. Nothing changed after them.
 - First night on prod, checked with 12 of 15 games final and 3 on: all 15 charts on `live-v2`, final scores right. Replaying the 12 with the prod model gives the stored charts only with who's on the floor (average gap at most 0.0005; 0.003 to 0.028 without), so the lineups were used. 3 of about 190 players' final live lines differ from the box score by one rebound or assist, most likely corrections after the final update.
 - No migration.
 

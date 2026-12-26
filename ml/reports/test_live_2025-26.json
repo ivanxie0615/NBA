@@ -1,7 +1,7 @@
 {
-  "ran_at": "2026-12-12T04:47:30+00:00",
+  "ran_at": "2026-12-24T05:10:35+00:00",
   "test_season": "2025-26",
-  "champion": "lgbm-15",
+  "champion": "logistic-floor",
   "n_games": 1316,
   "n_states": 63513,
   "overall": {
@@ -13,9 +13,13 @@
       "log_loss": 0.48928,
       "brier": 0.16656
     },
-    "champion": {
+    "lgbm-15": {
       "log_loss": 0.44774,
       "brier": 0.14946
+    },
+    "champion": {
+      "log_loss": 0.44533,
+      "brier": 0.14858
     }
   },
   "split": {
@@ -27,9 +31,13 @@
       "regular": 0.4879,
       "postseason": 0.50775
     },
-    "champion": {
+    "lgbm-15": {
       "regular": 0.44391,
       "postseason": 0.49914
+    },
+    "champion": {
+      "regular": 0.44185,
+      "postseason": 0.49208
     }
   }
 }

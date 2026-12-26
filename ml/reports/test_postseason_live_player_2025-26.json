@@ -1,0 +1,26 @@
+{
+  "ran_at": "2026-12-24T05:28:48+00:00",
+  "test_season": "2025-26",
+  "n_games": 91,
+  "n_player_games": 1453,
+  "overall": {
+    "m": {
+      "pts_mae": 3.1037,
+      "pts_cover": 0.8125,
+      "reb_mae": 1.305,
+      "reb_cover": 0.8037,
+      "ast_mae": 0.8425,
+      "ast_cover": 0.8176
+    },
+    "pregame": {
+      "pts_mae": 4.1904,
+      "reb_mae": 1.7199,
+      "ast_mae": 1.075
+    },
+    "rate": {
+      "pts_mae": 3.4756,
+      "reb_mae": 1.434,
+      "ast_mae": 0.8948
+    }
+  }
+}

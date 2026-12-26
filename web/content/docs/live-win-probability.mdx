@@ -61,18 +61,20 @@ final buzzer, where the answer is known, doesn't count). Two baselines sit next 
 chance alone, never updated, and a model that knows the margin and the time but not the pregame
 chance.
 
-The first version was tested once on the 2025-26 season (1,316 games, log loss, lower is better):
+Each version was tested once on the 2025-26 season (1,316 games, log loss, lower is better):
 
 | | Log loss |
 | --- | --- |
 | Pregame chance alone | 0.590 |
 | Margin and time | 0.489 |
-| **The live model, first version** | **0.448** |
+| The first version, without who's on the floor | 0.448 |
+| **The live model** | **0.445** |
 
-It beat both baselines in every six-minute stretch of regulation. Overtime is the exception: in
-2025-26's 345 overtime moments, margin and time alone did better (0.546 against 0.591). And in the
-middle of the range the home team won a little more often than the model said: chances near 35%
-came in about 39% of the time. The current version hasn't been scored on that season.
+It beat both baselines in every six-minute stretch of regulation. Its lead over the first version is
+the same size as on the seasons it was chosen on, but one season is too short to be sure of a gap that
+small. Overtime is the exception: in 2025-26's 345 overtime moments, margin and time alone did slightly
+better (0.546 against 0.555). And in the middle of the range the home team won a little more often than
+the model said: chances near 45% came in about 49% of the time.
 
 The [performance page](/performance) grades this season the same way, at fixed moments: tip-off,
 the end of each quarter, and 6 and 2 minutes left.

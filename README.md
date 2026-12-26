@@ -58,7 +58,7 @@ The model beats Elo on log loss, Brier score and AUC, the measures of how good i
 | Margin | 14.60 | 14.26 | 78.5% |
 | Total | 19.89 | 18.99 | 79.3% |
 
-**Live win chance** (2025-26, 1,316 games including the postseason, graded at every minute): log loss 0.448, against 0.489 for a model that knows only the margin and time, and 0.590 for the pregame chance left alone. That was the first version; the current one also knows who's on the floor and beat it on all three past seasons it was checked on (2022-23 to 2024-25, log loss 0.0024 lower), but hasn't been scored on 2025-26. The first version was weakest in overtime, where the margin-and-time model did better on a small sample.
+**Live win chance** (2025-26, 1,316 games including the postseason, graded at every minute): log loss 0.445, against 0.489 for a model that knows only the margin and time, and 0.590 for the pregame chance left alone. The first version, without who's on the floor, scored 0.448; the gap is the same size as on the three past seasons the new one was chosen on, but one season alone is too short to be sure of it. Overtime is the weak spot: the margin-and-time model did slightly better there, on a small sample.
 
 **Live player lines** (2025-26, 19,358 player-games, graded at every minute): average miss on the final line. "Pace" is the player's stat so far plus his pregame rate for his remaining minutes.
 
@@ -68,7 +68,7 @@ The model beats Elo on log loss, Brier score and AUC, the measures of how good i
 | Rebounds | 1.75 | 1.42 | 1.28 | 81.1% |
 | Assists | 1.27 | 1.01 | 0.94 | 80.0% |
 
-**Playoffs** (2025-26 play-in and playoffs, 91 games): the game model's log loss was 0.636 against Elo's 0.650, with 62.6% of winners right against 60.4%. Playoff player lines blend the projection with each player's recent games: an average miss of 4.44 points, 1.87 rebounds and 1.24 assists, against 4.81, 1.99 and 1.36 for his last-10 average. Live player lines run in the playoffs too: on the 2020-21 to 2024-25 postseasons they missed the final line by 3.35 points on average, against 3.70 for pace.
+**Playoffs** (2025-26 play-in and playoffs, 91 games): the game model's log loss was 0.636 against Elo's 0.650, with 62.6% of winners right against 60.4%. Playoff player lines blend the projection with each player's recent games: an average miss of 4.44 points, 1.87 rebounds and 1.24 assists, against 4.81, 1.99 and 1.36 for his last-10 average. Live player lines run in the playoffs too: on the 2020-21 to 2024-25 postseasons they missed the final line by 3.35 points on average, against 3.70 for pace, and on the 2025-26 one by 3.10 against 3.48.
 
 **Season odds** had a mixed 2025-26 test: better than a simpler simulation that knows only the standings and home court for the top six and the conference finals, worse for making the playoffs and the title. The odds have since started counting who each team is expected to have on the floor, a small gain on 2021-22 to 2024-25 and on 2025-26, where the same two weak spots remain.
 

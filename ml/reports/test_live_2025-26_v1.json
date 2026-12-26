@@ -1,0 +1,35 @@
+{
+  "ran_at": "2026-12-12T04:47:30+00:00",
+  "test_season": "2025-26",
+  "champion": "lgbm-15",
+  "n_games": 1316,
+  "n_states": 63513,
+  "overall": {
+    "prior": {
+      "log_loss": 0.5899,
+      "brier": 0.20252
+    },
+    "no_prior": {
+      "log_loss": 0.48928,
+      "brier": 0.16656
+    },
+    "champion": {
+      "log_loss": 0.44774,
+      "brier": 0.14946
+    }
+  },
+  "split": {
+    "prior": {
+      "regular": 0.58642,
+      "postseason": 0.63669
+    },
+    "no_prior": {
+      "regular": 0.4879,
+      "postseason": 0.50775
+    },
+    "champion": {
+      "regular": 0.44391,
+      "postseason": 0.49914
+    }
+  }
+}
