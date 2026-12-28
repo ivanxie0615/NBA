@@ -337,7 +337,7 @@ async function withRecords(
     .map((r) => toSlateGame(r, past, day, players.get(r.gameId), finished))
     .filter((g) => !(g.series?.decided && g.status === "scheduled"));
   const advanced = await advancedFor(db, games, day);
-  // Each game's last 10s, season series and advanced stats, for the results screen's breakdown.
+  // Each game's last 10s, season series and advanced stats, for a game's full breakdown.
   const details = Object.fromEntries(
     games.map((g) => [
       g.gameId,
@@ -680,7 +680,7 @@ export async function fetchWinProbability(db: Db, gameId: string): Promise<WinPr
   return row ? toWinProbability(row) : null;
 }
 
-/** The latest chance for each of ``ids`` that has one (the home page's cards). */
+/** The latest chance for each of ``ids`` that has one (a list of game cards). */
 export async function fetchLiveChances(db: Db, ids: string[]): Promise<LiveChance[]> {
   if (!ids.length) return [];
   return db

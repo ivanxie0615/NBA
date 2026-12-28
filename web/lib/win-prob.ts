@@ -21,7 +21,7 @@ export type WinProbability = {
   source: "live" | "backfill";
 };
 
-/** The latest chance for a home page card. */
+/** The latest chance for a game card. */
 export type LiveChance = Pick<
   WinProbability,
   "gameId" | "period" | "clock" | "homeScore" | "awayScore" | "homeWinProb" | "isFinal"

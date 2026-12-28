@@ -11,19 +11,16 @@ function marginRangeText(range: [number, number], home: string, away: string) {
 
 /**
  * The projected final score (Phase 18): the score in the teams' colors, the margin and total with
- * their 80% ranges, and, once the game is final, how the real game compared. Shared by the game
- * page and the results screen; ``compact`` drops the explanation.
+ * their 80% ranges, and, once the game is final, how the real game compared.
  */
 export function ProjectedScoreLine({
   game,
   score,
   colors,
-  compact = false,
 }: {
   game: SlateGame;
   score: ProjectedScore;
   colors: { home: string; away: string };
-  compact?: boolean;
 }) {
   const r = roundedScore(score);
   const home = game.home.abbr;
@@ -62,20 +59,18 @@ export function ProjectedScoreLine({
           </div>
         )}
       </dl>
-      {!compact && (
-        <p className="proj-score__note">
-          80% ranges: the margin from {marginRangeText(score.marginRange, home, away)}, the total from{" "}
-          {Math.round(score.totalRange[0])} to {Math.round(score.totalRange[1])}.
-          {final &&
-            ` The real margin was ${inRange(realMargin!, score.marginRange) ? "inside" : "outside"} its range and the total ${
-              inRange(realTotal!, score.totalRange) ? "inside" : "outside"
-            } its range.`}
-          {score.eloMargin !== null && ` Elo alone: ${marginText({ margin: score.eloMargin }, home, away)}.`}{" "}
-          {score.source === "backfill"
-            ? "A walk-forward backtest: models trained only on games before that week."
-            : "From separate margin and total models, published with the win chance."}
-        </p>
-      )}
+      <p className="proj-score__note">
+        80% ranges: the margin from {marginRangeText(score.marginRange, home, away)}, the total from{" "}
+        {Math.round(score.totalRange[0])} to {Math.round(score.totalRange[1])}.
+        {final &&
+          ` The real margin was ${inRange(realMargin!, score.marginRange) ? "inside" : "outside"} its range and the total ${
+            inRange(realTotal!, score.totalRange) ? "inside" : "outside"
+          } its range.`}
+        {score.eloMargin !== null && ` Elo alone: ${marginText({ margin: score.eloMargin }, home, away)}.`}{" "}
+        {score.source === "backfill"
+          ? "A walk-forward backtest: models trained only on games before that week."
+          : "From separate margin and total models, published with the win chance."}
+      </p>
     </div>
   );
 }

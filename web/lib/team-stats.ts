@@ -1,5 +1,5 @@
 /**
- * Team numbers for the results screen, worked out from the season's finished games (no extra
+ * Team numbers for the game breakdown, worked out from the season's finished games (no extra
  * tables or pipeline work): records, recent form, scoring, rest and the season series.
  * Only regular-season games before the game's day count, so nothing leaks from the game itself.
  */

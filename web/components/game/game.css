@@ -1,4 +1,4 @@
-/* Game pieces shared by the results screen and /game/[id]. */
+/* The game breakdown's pieces (/game/[id]). */
 /* Open figures, no tiles: a label over a number. */
 .team-numbers {
   margin: 0;

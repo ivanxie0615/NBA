@@ -38,14 +38,6 @@ export function matchupJerseys(home: Team, away: Team): { home: JerseyColorway; 
   return { home: home.jersey.primary, away: clash ? away.jersey.alt : away.jersey.primary };
 }
 
-/** Light color for a team's spotlight: its brightest brand color. */
-export function spotlightColor(team: Team): string {
-  const candidates = [team.colors.primary, team.colors.secondary, team.colors.tertiary].filter(
-    (c): c is NonNullable<typeof c> => Boolean(c),
-  );
-  return candidates.sort((a, b) => luminance(b) - luminance(a))[0] ?? "#FFFFFF";
-}
-
 const HOLO_WHITE = "#EAF2FF";
 
 function hue(hex: string): { h: number; s: number } {

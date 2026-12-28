@@ -22,8 +22,8 @@ import "./game.css";
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-/** Last 10, most recent first: W/L, opponent, score. Shared with the home page's results screen. */
-export function Form({ games }: { games: RecentGame[] }) {
+/** Last 10, most recent first: W/L, opponent, score. */
+function Form({ games }: { games: RecentGame[] }) {
   if (!games.length) return <p className="breakdown__muted">No games yet this season.</p>;
   return (
     <ol className="form-strip" aria-label="Last 10 games, most recent first">
