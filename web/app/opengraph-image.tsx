@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 import { ballDataUri } from "@/lib/ball-mark-svg";
 
-export const alt = "NBA Game Predictor: who wins tonight? NBA game predictions in 3D.";
+export const alt = "NBA Game Predictor: who wins tonight? Predictions for every NBA game, with the reasons.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -35,7 +35,7 @@ export default function Image() {
         <div style={{ display: "flex", marginTop: 24, width: 140, height: 6, borderRadius: 3, background: "#5b8cff" }} />
         <div style={{ display: "flex", flex: 1 }} />
         <div style={{ display: "flex", fontSize: 36, color: "#c9d3ea" }}>
-          Pick the winner, see what the model thinks, and how often it&apos;s right.
+          The model&apos;s pick for every NBA game, the reasons, and how often it&apos;s right.
         </div>
       </div>
     ),

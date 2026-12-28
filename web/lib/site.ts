@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 export const SITE_NAME = "NBA Game Predictor";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nba-alpha-olive.vercel.app").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
-  "Who wins tonight? Pick the winner of every NBA game and see what the model thinks: win chances, the reasons behind them, projected player lines and an honest report card.";
+  "Who wins tonight? A model's pick for every NBA game: win chances, the reasons behind them, projected scores and player lines, and an honest report card.";
 
 /** Absolute URL for a site path ("/docs" -> "https://…/docs"). */
 export function absoluteUrl(path: string): string {
@@ -20,7 +20,7 @@ const DEFAULT_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "NBA Game Predictor: who wins tonight? NBA game predictions in 3D.",
+  alt: "NBA Game Predictor: who wins tonight? Predictions for every NBA game, with the reasons.",
 };
 
 /**

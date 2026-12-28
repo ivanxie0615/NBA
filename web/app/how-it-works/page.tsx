@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Chapter } from "@/components/how-it-works/chapter";
-import { HologramStage } from "@/components/how-it-works/hologram-stage";
+import { MatchupJerseys } from "@/components/how-it-works/matchup-jerseys";
 import { StoryProgress } from "@/components/how-it-works/story-progress";
 import { ChanceFigure, FeatureBars, Figure, GamesGrid, Scorecard, Waterfall } from "@/components/how-it-works/visuals";
 import "@/components/how-it-works/story.css";
@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = pageMeta({
   title: "How it works · NBA Game Predictor",
   description:
-    "From box scores to tonight's pick in five steps: the data, the numbers, the model, the prediction and the 3D shot.",
+    "From box scores to tonight's pick in five steps: the data, the numbers, the model, the prediction and the day's games.",
   path: "/how-it-works",
 });
 
@@ -30,7 +30,7 @@ const STEPS = [
   { id: "features", name: "Features", hint: "A matchup as 56 numbers" },
   { id: "model", name: "Model", hint: "Weighing the evidence" },
   { id: "prediction", name: "Prediction", hint: "Published, then graded" },
-  { id: "animation", name: "Animation", hint: "Your call, in 3D" },
+  { id: "games", name: "Games", hint: "Today's picks, explained" },
 ];
 
 export default function Page() {
@@ -154,19 +154,19 @@ export default function Page() {
         </p>
       </Chapter>
 
-      <Chapter id="animation" step={5} name="Animation" title="Your call, in 3D" visual={<HologramStage />}>
+      <Chapter id="games" step={5} name="Games" title="Every game, every day" visual={<MatchupJerseys />}>
         <p>
-          On the home page, a player from each team stands at center court as a hologram. Hover one and he steps
-          forward; click the one you think wins and he takes the shot. It drops if your pick is right: by the final score once the game is over,
-          or by the model&apos;s call before then.
+          The home page lists today&apos;s games with the model&apos;s pick for each. Open a game for its full
+          breakdown: the win chance and the reasons behind it, the projected score, both teams&apos; numbers and
+          each player&apos;s projected line.
         </p>
         <p>
-          Then the reasons and both teams&apos; numbers come up, and you can switch to the other team or pick
-          another game.
+          While a game is on, its win chance and player lines follow the play-by-play. Once it ends, the projections
+          stay up next to what really happened.
         </p>
         <p className="story-actions">
           <Link href="/" className="story-cta">
-            Pick tonight&apos;s winner
+            See today&apos;s games
           </Link>
           <Link href="/docs" className="story-link">
             Read the technical docs
