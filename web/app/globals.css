@@ -197,7 +197,7 @@ html[data-pointer] .holo-panel:hover {
   border-color: color-mix(in srgb, var(--team, var(--blue-hi)) 45%, var(--line));
 }
 
-/* A soft glow that follows the pointer across the page (not on the home page's room). */
+/* A soft glow that follows the pointer across the page. */
 .cursor-glow {
   position: fixed;
   inset: 0;
@@ -214,9 +214,6 @@ html[data-pointer] .holo-panel:hover {
 }
 html[data-pointer] .cursor-glow {
   opacity: 1;
-}
-body:has([data-room]) .cursor-glow {
-  display: none;
 }
 
 /* Content rises into place as it scrolls into view: a scroll-driven animation, so no script
@@ -269,7 +266,7 @@ body:has([data-room]) .cursor-glow {
 }
 
 /* Buttons give a little when pressed. */
-:is(button, .story-cta, .predict-button):active:not(:disabled) {
+:is(button, .story-cta):active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -303,8 +300,7 @@ html.has-cursor .cursor.is-on {
   opacity: 1;
 }
 .cursor__ring,
-.cursor__dot,
-.cursor__label {
+.cursor__dot {
   position: absolute;
   left: 0;
   top: 0;
@@ -333,31 +329,10 @@ html.has-cursor .cursor.is-on {
   height: 4px;
   background: var(--text);
 }
-.cursor__label {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
-  font-size: 0.62rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text);
-  white-space: nowrap;
-  opacity: 0;
-  margin: -5px 0 0 38px;
-  transition: opacity 0.15s;
-}
-.cursor.has-label .cursor__label {
-  opacity: 1;
-}
 .cursor.is-hot .cursor__ring::before {
   width: 42px;
   height: 42px;
   border-color: var(--red-hi);
-}
-.cursor.has-label .cursor__ring::before {
-  width: 64px;
-  height: 64px;
-  border-color: var(--text);
 }
 .cursor.is-blocked .cursor__ring::before,
 .cursor.is-blocked .cursor__dot::before {

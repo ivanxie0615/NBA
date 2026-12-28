@@ -1,11 +1,10 @@
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono, Oswald } from "next/font/google";
+import { Archivo, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import { Cursor } from "@/components/cursor";
-import { HideOnHome } from "@/components/hide-on-home";
 import { Interactions } from "@/components/interactions";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav, SiteNavFallback } from "@/components/site-nav";
@@ -18,15 +17,6 @@ const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
   axes: ["wdth"],
-});
-
-// Jersey lettering only (drawn onto the 3D uniforms), not page text. Not preloaded: no page text
-// uses it, and the 3D player waits for it before lettering a jersey (jerseyFontReady).
-const jersey = Oswald({
-  variable: "--font-jersey",
-  subsets: ["latin"],
-  weight: "700",
-  preload: false,
 });
 
 const jetbrains = JetBrains_Mono({
@@ -47,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark ${archivo.variable} ${jetbrains.variable} ${jersey.variable} h-full antialiased`}>
+    <html lang="en" className={`dark ${archivo.variable} ${jetbrains.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
@@ -62,12 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Cursor />
         {/* Above the pointer glow (components/interactions.tsx), which sits at z-index 0. */}
         <div className="relative z-[1] flex flex-1 flex-col">{children}</div>
-        {/* No footer bar on the home page: the room fills the screen. */}
-        <Suspense fallback={null}>
-          <HideOnHome>
-            <SiteFooter />
-          </HideOnHome>
-        </Suspense>
+        <SiteFooter />
         {/* Vercel Web Analytics (cookieless page views) and Speed Insights (real-user Core Web
             Vitals). They read the route, so they sit in Suspense; both are inert outside Vercel. */}
         <Suspense fallback={null}>

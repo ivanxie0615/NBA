@@ -7,7 +7,7 @@ import { useState } from "react";
 import { BallMark } from "@/components/ball-mark";
 
 const LINKS = [
-  { href: "/", label: "Predict" },
+  { href: "/", label: "Today's games" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/performance", label: "Model performance" },
   { href: "/odds", label: "Season odds" },
@@ -31,28 +31,16 @@ function NavBar({ pathname }: { pathname: string | null }) {
     pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
-    // Other pages scroll under the nav, so it gets a dark glass backing there; the home page doesn't scroll.
-    <header
-      className={`fixed inset-x-0 top-0 z-40 ${
-        pathname !== null && pathname !== "/"
-          ? "bg-background/75 backdrop-blur-md"
-          // Home: only the links take clicks, so the results screen's Home button can share the row.
-          : "pointer-events-none [&_nav>*]:pointer-events-auto"
-      }`}
-    >
+    // Pages scroll under the nav, so it gets a dark glass backing.
+    <header className="fixed inset-x-0 top-0 z-40 bg-background/75 backdrop-blur-md">
       <nav
         aria-label="Main"
         className="mx-auto flex h-14 max-w-[1600px] items-center justify-between px-4 sm:px-6"
       >
-        {/* The mark on other pages; none on the home page (or while the path streams in). */}
-        {pathname !== null && pathname !== "/" ? (
-          <Link href="/" aria-label="NBA Game Predictor, home" className="group flex items-center">
-            {/* The site's mark, no name; it spins up like a ball on hover. */}
-            <BallMark className="size-6 text-foreground transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:rotate-[200deg]" />
-          </Link>
-        ) : (
-          <span />
-        )}
+        <Link href="/" aria-label="NBA Game Predictor, home" className="group flex items-center">
+          {/* The site's mark, no name; it spins up like a ball on hover. */}
+          <BallMark className="size-6 text-foreground transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:rotate-[200deg]" />
+        </Link>
         <button
           type="button"
           className="rounded-md px-3 py-1.5 font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase hover:text-foreground md:hidden"

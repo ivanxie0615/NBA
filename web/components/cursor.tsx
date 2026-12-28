@@ -2,14 +2,12 @@
 
 import { useEffect, useRef } from "react";
 
-import { useScene } from "@/lib/scene-store";
-
 const CLICKABLE = 'a, button, [role="button"], [tabindex]:not([tabindex="-1"]), summary, label, select';
 
 /**
  * The cursor for mouse users, after the lions-share site: a thin ring with a small dot, both
- * exactly on the pointer. Over anything clickable the ring grows and turns red; over a player
- * who can be picked it grows further and reads PICK; it tightens while the button is down.
+ * exactly on the pointer. Over anything clickable the ring grows and turns red; it tightens while
+ * the button is down.
  * Touch screens and reduced motion keep the system cursor.
  */
 export function Cursor() {
@@ -23,8 +21,6 @@ export function Cursor() {
     html.classList.add("has-cursor");
     const parts = Array.from(el.children) as HTMLElement[];
     let target: Element | null = null;
-    let pick = false;
-    const label = el.querySelector<HTMLElement>(".cursor__label")!;
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -37,19 +33,9 @@ export function Cursor() {
     const update = () => {
       const control = target?.closest?.(CLICKABLE) ?? null;
       const disabled = !!control && (control as HTMLButtonElement).disabled === true;
-      el.classList.toggle("is-hot", (!!control && !disabled) || pick);
+      el.classList.toggle("is-hot", !!control && !disabled);
       el.classList.toggle("is-blocked", disabled);
-      el.classList.toggle("has-label", pick);
-      label.textContent = pick ? "Pick" : "";
     };
-    // A player under the pointer (the scene reports hover only while picking is possible).
-    const unsubscribe = useScene.subscribe((s) => {
-      const next = s.hover !== null && s.phase === "idle";
-      if (next !== pick) {
-        pick = next;
-        update();
-      }
-    });
     const onLeave = () => el.classList.remove("is-on");
     const onDown = () => el.classList.add("is-down");
     const onUp = () => el.classList.remove("is-down");
@@ -58,7 +44,6 @@ export function Cursor() {
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("pointerup", onUp);
     return () => {
-      unsubscribe();
       html.classList.remove("has-cursor");
       window.removeEventListener("pointermove", onMove);
       html.removeEventListener("pointerleave", onLeave);
@@ -71,7 +56,6 @@ export function Cursor() {
     <div ref={root} className="cursor" aria-hidden>
       <span className="cursor__ring" />
       <span className="cursor__dot" />
-      <span className="cursor__label" />
     </div>
   );
 }

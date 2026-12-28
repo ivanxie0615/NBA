@@ -12,13 +12,13 @@ export default function NotFound() {
       title="No such page"
       actions={
         <>
-          <StatusAction href="/">Pick tonight&apos;s winner</StatusAction>
+          <StatusAction href="/">Today&apos;s games</StatusAction>
           <StatusLink href="/performance">Model performance</StatusLink>
           <StatusLink href="/docs">Docs</StatusLink>
         </>
       }
     >
-      <p>The link may be old or mistyped. Tonight&apos;s games are on the home page.</p>
+      <p>The link may be old or mistyped. Today&apos;s games are on the home page.</p>
     </StatusPage>
   );
 }

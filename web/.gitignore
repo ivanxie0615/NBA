@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# raw 3D files from the archived 3D site (docs/3D_ARCHIVE.md); never commit
+/public/dev-tmp/
