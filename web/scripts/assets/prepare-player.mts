@@ -30,7 +30,7 @@ import sharp from "sharp";
 
 import { BATCH_DIR, copyAnimation, libraryName } from "./build-motion-library.mjs";
 import { clipReports, findNode, MAX_DRIFT_M, trimWithLeadIn } from "./clips.mjs";
-import { smoothShoulderWeights } from "./skin-weights.mjs";
+import { smoothShoulderWeights, TORSO } from "./skin-weights.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DEFAULT_IN = path.join(repoRoot, "assets-src/base/meshy_rigged.glb");
@@ -125,6 +125,10 @@ async function main() {
   };
   const input = opt("--in", DEFAULT_IN);
   const output = opt("--out", DEFAULT_OUT);
+  // Experimental: smooth the weights over the whole jersey, and the texture size for color/normal.
+  const torsoWeights = args.includes("--torso-weights");
+  const texI = args.indexOf("--tex");
+  const texSize = texI >= 0 ? Number(args[texI + 1]) : 1024;
 
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
@@ -167,15 +171,15 @@ async function main() {
   if (reportOnly) return;
 
   // Softer shoulders: the jersey bends at the collar and armholes instead of pinching.
-  const smoothed = smoothShoulderWeights(doc);
-  console.log(`skin weights smoothed on ${smoothed.vertices} vertices (neck and shoulders)`);
+  const smoothed = torsoWeights ? smoothShoulderWeights(doc, TORSO) : smoothShoulderWeights(doc);
+  console.log(`skin weights smoothed on ${smoothed.vertices} vertices (${torsoWeights ? "whole jersey" : "neck and shoulders"})`);
 
   await doc.transform(
     dedup(),
     prune(),
     resample(),
     // Color and normal maps at 1024, roughness/metal at 512 (it's nearly flat on fabric and skin).
-    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024], slots: /^(baseColor|normal)/ }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [texSize, texSize], slots: /^(baseColor|normal)/ }),
     textureCompress({ encoder: sharp, targetFormat: "webp", resize: [512, 512], slots: /^metallicRoughness/ }),
     meshopt({ encoder: MeshoptEncoder, level: "medium" }),
   );

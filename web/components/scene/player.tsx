@@ -18,7 +18,7 @@ import type { JerseyColorway } from "@/lib/teams";
 
 import { jumpShotFor } from "./jump-shot";
 import { applyPosture, POSTURE, type Posture, postureBones, restorePosture } from "./posture";
-import { jerseyFontReady, makeTintMaterial } from "./tint-material";
+import { type JerseyDetail, jerseyFontReady, makeTintMaterial } from "./tint-material";
 
 function prepMask(tex: THREE.Texture) {
   tex.flipY = false; // glTF UV convention
@@ -62,6 +62,8 @@ export function Player({
   speed = 1,
   lookAt = false,
   posture = POSTURE,
+  detail,
+  modelUrl = PLAYER_MODEL_URL,
   ...group
 }: {
   colors: JerseyColorway;
@@ -92,11 +94,15 @@ export function Player({
   lookAt?: boolean;
   /** The posture correction on top of every clip (posture.ts); NO_POSTURE turns it off. */
   posture?: Posture;
+  /** Prototype jersey upgrades (tint-material.ts); dev lab only for now. */
+  detail?: JerseyDetail;
+  /** Another build of the player (dev experiments); same skeleton and UVs. */
+  modelUrl?: string;
 } & Omit<React.ComponentProps<"group">, "children">) {
   // Suspends (with the model) until the jersey font has loaded, so the lettering is never drawn in
   // the fallback face.
   use(jerseyFontReady());
-  const gltf = useGLTF(PLAYER_MODEL_URL);
+  const gltf = useGLTF(modelUrl);
   // One clone per player: its own skeleton, so two players can animate independently.
   const instance = useMemo(() => {
     const scene = cloneSkinned(gltf.scene);
@@ -113,21 +119,23 @@ export function Player({
 
   // Depend on the color values, not the object, so an equal colorway doesn't rebuild the material.
   const { base, trim, text, shorts } = colors;
+  // The trim details too, by value (a fresh but equal colorway object keeps the material).
+  const details = JSON.stringify({ collar: colors.collar, outline: colors.outline, side: colors.side });
+  const extra = useMemo(() => JSON.parse(details) as Partial<JerseyColorway>, [details]);
   const mask = useTexture(UNIFORM_MASK_URL);
-  const material = useMemo(
-    () =>
-      makeTintMaterial(instance.source, {
-        colors: { base, trim, text, shorts },
-        chestText,
-        number,
-        mask: prepMask(mask),
-        bounds: instance.bounds,
-        heightM: PLAYER_HEIGHT_M,
-        debugMask,
-        hologram,
-      }),
-    [instance, mask, base, trim, text, shorts, chestText, number, debugMask, hologram],
-  );
+  const material = useMemo(() => {
+    return makeTintMaterial(instance.source, {
+      colors: { base, trim, text, shorts, ...extra },
+      chestText,
+      number,
+      mask: prepMask(mask),
+      bounds: instance.bounds,
+      heightM: PLAYER_HEIGHT_M,
+      debugMask,
+      hologram,
+      detail,
+    });
+  }, [instance, mask, base, trim, text, shorts, chestText, number, debugMask, hologram, detail, extra]);
   const shown = useRef({ intensity, highlight, opacity, time: 0 });
   // The skinned mesh and its depth pre-pass (set in the effect below), for the fade.
   const meshes = useRef<{ body: THREE.SkinnedMesh | null; depth: THREE.SkinnedMesh | null }>({ body: null, depth: null });

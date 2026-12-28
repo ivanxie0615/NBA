@@ -139,7 +139,7 @@ async function main() {
  * Then a majority filter over mesh neighbors (shared edges, matched by position across UV seams)
  * flips thin strips of misvotes, since skin and uniform each come in large connected patches.
  */
-function classifyTriangles(
+export function classifyTriangles(
   pos: ArrayLike<number>,
   idx: ArrayLike<number>,
   uv: ArrayLike<number>,

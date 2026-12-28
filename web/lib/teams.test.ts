@@ -15,7 +15,16 @@ describe("teams", () => {
       expect(t.colors.primary).toMatch(hex);
       expect(t.colors.secondary).toMatch(hex);
       for (const way of [t.jersey.primary, t.jersey.alt]) {
-        for (const c of Object.values(way)) expect(c).toMatch(hex);
+        for (const c of [way.base, way.trim, way.text, way.shorts]) expect(c).toMatch(hex);
+        // The trim details are optional; the shader draws at most three collar layers.
+        const collar = way.collar ?? [];
+        expect(collar.length).toBeLessThanOrEqual(3);
+        for (const c of collar) expect(c).toMatch(hex);
+        if (way.outline) expect(way.outline).toMatch(hex);
+        if (way.side) {
+          expect(way.side.color).toMatch(hex);
+          expect(["both", "shorts"]).toContain(way.side.on);
+        }
       }
     }
   });

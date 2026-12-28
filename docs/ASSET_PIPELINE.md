@@ -5,9 +5,11 @@ How the player, jerseys, hoop and environment get made, from ChatGPT images thro
 > **Key decision:** build **one** base player, rig and animate it **once**, and make each team's jersey a **texture swap** on that same model. Don't generate 30 separate 3D models. Separate models would differ in body shape and face, need 30 rigs and 30 rounds of animation, and cost far more credits. They would also make the cinematic code much harder, because every model would have different bones and clip timings.
 
 ## 0. Brand and IP rules for all assets
-- Team **colors**, **city names and nicknames as plain block lettering**, and a jersey number are fine.
-- **No** NBA logo, no team logos, no replicas of official uniform designs or wordmark fonts, no real player likenesses.
-- Image generators may refuse logo or trademark requests anyway. The prompts below are written to avoid that.
+- Team **colors**, **city names and nicknames**, and a jersey number are fine.
+- **Jerseys may replicate each team's official uniforms** (the user's decision, Nov 2026, risk accepted): the current Nike Icon (primary) and Association (alt) designs as shown on NBA LockerVision, including the team's wordmark, logos and graphics on the uniform (section 5, approach C).
+- Even on jerseys: **no** Nike swoosh, no sponsor patches, no NBA league logo. No real player likenesses.
+- Elsewhere the old rule stands: no team logos except center court, no wordmark artwork.
+- Image generators may refuse logo or trademark requests. If one does, keep everything else of the design and leave that mark off.
 
 ## 1. Asset list
 
@@ -137,7 +139,11 @@ The hand bone is `mixamorig:RightHand` in the glTF, but three's GLTFLoader strip
 
 Facts about the current model: 31,111 triangles, one 66-joint skin, 1.98 m tall with feet at y = 0, facing +z. The UV layout is heavily fragmented (auto-unwrapped islands packed edge to edge).
 
-## 5. Step 4: jerseys (decided: approach B, shader tint)
+## 5. Step 4: jerseys
+
+**Approach C (decided Nov 2026, Phase 15): per-team replica textures.** For each team's Icon and Association uniform: ChatGPT edits `base_front.png` to dress our player in that uniform, using the LockerVision photo as reference (`assets-src/prompts/team_retexture.md`); Meshy Retexture repaints `meshy_base.glb` from that image with **Keep original UV** on; the build takes only the uniform pixels onto the original texture (skin and face stay), one compressed texture per jersey in `web/public/textures/jerseys/{ABBR}/{primary|alt}.webp`, and the site loads only the two teams playing. The jersey number stays drawn in code (AI textures blur lettering), in the team's number colors and outline from `shared/teams.json`. About 60 retextures at about 10 credits each, after a pilot on two teams. Approach B below stays the fallback for any team whose retexture fails, and runs until C ships.
+
+### Approach B (current): shader tint
 
 Every team wears the **same white base uniform, recolored in the shader** (`web/components/scene/tint-material.ts`). The decision was made in Phase 6 after a spike on BOS and LAL that compared both approaches on the rigged model:
 - Approach A (Meshy Retexture with a ChatGPT-edited reference, then composite the uniform pixels onto the base texture) worked. Meshy's web app keeps the original UVs, and A looked slightly more photographic. But it costs one image edit plus 10 Meshy credits per team and per alternate (about 40 runs), and its colors and lettering vary run to run.

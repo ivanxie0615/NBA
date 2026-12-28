@@ -10,6 +10,12 @@ export interface JerseyColorway {
   trim: Hex;
   text: Hex;
   shorts: Hex;
+  /** Collar and armhole trim layers, from the edge inward (empty: none). */
+  collar?: Hex[];
+  /** Outline around the chest text and numbers (null: none). */
+  outline?: Hex | null;
+  /** Side stripe color, on the jersey and shorts or the shorts only (null: none). */
+  side?: { color: Hex; on: "both" | "shorts" } | null;
 }
 
 export interface Team {

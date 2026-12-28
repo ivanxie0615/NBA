@@ -4,7 +4,8 @@
     "colors_note": "Hex values are approximations of each team's public brand colors (UTA reflects the 2025-26 'Mountain Basketball' palette as sampled by third parties; no official hex published). Verify against each team's current brand before launch. Jersey colorways are generic designs in team colors, not official uniforms.",
     "arena_coords_note": "Approximate city/arena coordinates, used only for travel-distance features.",
     "jersey_number_note": "Every generic player wears #26 (for the 2026-27 season). Change freely.",
-    "timezone_note": "IANA time zone of the team's home arena, used for time-zones-crossed travel features."
+    "timezone_note": "IANA time zone of the team's home arena, used for time-zones-crossed travel features.",
+    "jersey_details": "collar (trim layers at the neck and armholes, from the edge inward), outline (lettering outline, null for none) and side (side stripe; on 'both' jersey and shorts or 'shorts' only) follow each team's 2025-26 Nike Icon (primary) and Association (alt) uniforms on NBA LockerVision, in the team's palette colors. Colors and generic layout only: no logos, wordmarks or team-specific graphics."
   },
   "teams": [
     {
@@ -26,13 +27,31 @@
           "base": "#E03A3E",
           "trim": "#C1D32F",
           "text": "#FFFFFF",
-          "shorts": "#E03A3E"
+          "shorts": "#E03A3E",
+          "collar": [
+            "#FDB927",
+            "#FFFFFF"
+          ],
+          "outline": "#FDB927",
+          "side": {
+            "color": "#FDB927",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#E03A3E",
           "text": "#E03A3E",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#E03A3E",
+            "#FDB927"
+          ],
+          "outline": "#FDB927",
+          "side": {
+            "color": "#E03A3E",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -60,13 +79,33 @@
           "base": "#007A33",
           "trim": "#FFFFFF",
           "text": "#FFFFFF",
-          "shorts": "#007A33"
+          "shorts": "#007A33",
+          "collar": [
+            "#FFFFFF",
+            "#007A33",
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FFFFFF",
+            "on": "shorts"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#007A33",
           "text": "#007A33",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#007A33",
+            "#FFFFFF",
+            "#007A33"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#007A33",
+            "on": "shorts"
+          }
         }
       },
       "arena_coords": {
@@ -94,13 +133,33 @@
           "base": "#000000",
           "trim": "#FFFFFF",
           "text": "#FFFFFF",
-          "shorts": "#000000"
+          "shorts": "#000000",
+          "collar": [
+            "#FFFFFF",
+            "#000000",
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#BBBBBB",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#000000",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#000000",
+            "#FFFFFF",
+            "#000000"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#000000",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -128,13 +187,23 @@
           "base": "#00788C",
           "trim": "#1D1160",
           "text": "#FFFFFF",
-          "shorts": "#00788C"
+          "shorts": "#00788C",
+          "collar": [
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#00788C",
           "text": "#1D1160",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#00788C"
+          ],
+          "outline": null,
+          "side": null
         }
       },
       "arena_coords": {
@@ -162,13 +231,27 @@
           "base": "#CE1141",
           "trim": "#000000",
           "text": "#FFFFFF",
-          "shorts": "#CE1141"
+          "shorts": "#CE1141",
+          "collar": [
+            "#000000",
+            "#FFFFFF",
+            "#000000"
+          ],
+          "outline": "#FFFFFF",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#CE1141",
           "text": "#CE1141",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#CE1141",
+            "#000000",
+            "#CE1141"
+          ],
+          "outline": "#000000",
+          "side": null
         }
       },
       "arena_coords": {
@@ -196,13 +279,23 @@
           "base": "#860038",
           "trim": "#FDBB30",
           "text": "#FFFFFF",
-          "shorts": "#860038"
+          "shorts": "#860038",
+          "collar": [
+            "#FDBB30"
+          ],
+          "outline": null,
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#860038",
           "text": "#860038",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#860038"
+          ],
+          "outline": "#FDBB30",
+          "side": null
         }
       },
       "arena_coords": {
@@ -230,13 +323,29 @@
           "base": "#00538C",
           "trim": "#B8C4CA",
           "text": "#FFFFFF",
-          "shorts": "#00538C"
+          "shorts": "#00538C",
+          "collar": [
+            "#002B5E"
+          ],
+          "outline": "#002B5E",
+          "side": {
+            "color": "#002B5E",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#00538C",
           "text": "#00538C",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#002B5E"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#002B5E",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -264,13 +373,27 @@
           "base": "#0E2240",
           "trim": "#FEC524",
           "text": "#FEC524",
-          "shorts": "#0E2240"
+          "shorts": "#0E2240",
+          "collar": [
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FFFFFF",
+            "on": "shorts"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#0E2240",
           "text": "#0E2240",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#0E2240",
+            "#FEC524"
+          ],
+          "outline": "#FEC524",
+          "side": null
         }
       },
       "arena_coords": {
@@ -298,13 +421,30 @@
           "base": "#C8102E",
           "trim": "#1D42BA",
           "text": "#FFFFFF",
-          "shorts": "#C8102E"
+          "shorts": "#C8102E",
+          "collar": [
+            "#C8102E",
+            "#FFFFFF"
+          ],
+          "outline": "#FFFFFF",
+          "side": {
+            "color": "#C8102E",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#1D42BA",
           "text": "#C8102E",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#1D42BA"
+          ],
+          "outline": "#1D42BA",
+          "side": {
+            "color": "#C8102E",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -332,13 +472,30 @@
           "base": "#1D428A",
           "trim": "#FFC72C",
           "text": "#FFC72C",
-          "shorts": "#1D428A"
+          "shorts": "#1D428A",
+          "collar": [
+            "#FFC72C"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FFFFFF",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#1D428A",
           "text": "#1D428A",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#1D428A",
+            "#FFC72C"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FFC72C",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -366,13 +523,31 @@
           "base": "#CE1141",
           "trim": "#000000",
           "text": "#FFFFFF",
-          "shorts": "#CE1141"
+          "shorts": "#CE1141",
+          "collar": [
+            "#FDB927",
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FDB927",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#CE1141",
           "text": "#CE1141",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#CE1141",
+            "#FDB927"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#CE1141",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -400,13 +575,30 @@
           "base": "#002D62",
           "trim": "#FDBB30",
           "text": "#FDBB30",
-          "shorts": "#002D62"
+          "shorts": "#002D62",
+          "collar": [
+            "#FDBB30"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#FDBB30",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#002D62",
           "text": "#002D62",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#002D62",
+            "#FDBB30"
+          ],
+          "outline": "#FDBB30",
+          "side": {
+            "color": "#002D62",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -434,13 +626,25 @@
           "base": "#1D428A",
           "trim": "#C8102E",
           "text": "#FFFFFF",
-          "shorts": "#1D428A"
+          "shorts": "#1D428A",
+          "collar": [
+            "#C8102E",
+            "#FFFFFF"
+          ],
+          "outline": null,
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#1D428A",
           "text": "#C8102E",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#C8102E",
+            "#1D428A"
+          ],
+          "outline": null,
+          "side": null
         }
       },
       "arena_coords": {
@@ -468,13 +672,31 @@
           "base": "#FDB927",
           "trim": "#552583",
           "text": "#552583",
-          "shorts": "#FDB927"
+          "shorts": "#FDB927",
+          "collar": [
+            "#552583",
+            "#FFFFFF"
+          ],
+          "outline": "#FFFFFF",
+          "side": {
+            "color": "#552583",
+            "on": "shorts"
+          }
         },
         "alt": {
           "base": "#552583",
           "trim": "#FDB927",
           "text": "#FDB927",
-          "shorts": "#552583"
+          "shorts": "#552583",
+          "collar": [
+            "#552583",
+            "#FDB927"
+          ],
+          "outline": "#FDB927",
+          "side": {
+            "color": "#552583",
+            "on": "shorts"
+          }
         }
       },
       "arena_coords": {
@@ -502,13 +724,29 @@
           "base": "#12173F",
           "trim": "#5D76A9",
           "text": "#FFFFFF",
-          "shorts": "#12173F"
+          "shorts": "#12173F",
+          "collar": [
+            "#7D9BC1"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#7D9BC1",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#12173F",
           "text": "#12173F",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#12173F"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#7D9BC1",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -536,13 +774,29 @@
           "base": "#000000",
           "trim": "#98002E",
           "text": "#FFFFFF",
-          "shorts": "#000000"
+          "shorts": "#000000",
+          "collar": [
+            "#98002E"
+          ],
+          "outline": "#98002E",
+          "side": {
+            "color": "#98002E",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#98002E",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#98002E"
+          ],
+          "outline": "#000000",
+          "side": {
+            "color": "#98002E",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -570,13 +824,29 @@
           "base": "#00471B",
           "trim": "#EEE1C6",
           "text": "#EEE1C6",
-          "shorts": "#00471B"
+          "shorts": "#00471B",
+          "collar": [
+            "#EEE1C6"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#EEE1C6",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#EEE1C6",
           "trim": "#00471B",
           "text": "#00471B",
-          "shorts": "#EEE1C6"
+          "shorts": "#EEE1C6",
+          "collar": [
+            "#00471B"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#00471B",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -604,13 +874,25 @@
           "base": "#0C2340",
           "trim": "#78BE20",
           "text": "#FFFFFF",
-          "shorts": "#0C2340"
+          "shorts": "#0C2340",
+          "collar": [
+            "#78BE20",
+            "#FFFFFF"
+          ],
+          "outline": "#0C2340",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#0C2340",
           "text": "#236192",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#0C2340",
+            "#78BE20"
+          ],
+          "outline": "#78BE20",
+          "side": null
         }
       },
       "arena_coords": {
@@ -638,13 +920,29 @@
           "base": "#0C2340",
           "trim": "#C8102E",
           "text": "#FFFFFF",
-          "shorts": "#0C2340"
+          "shorts": "#0C2340",
+          "collar": [
+            "#B4975A"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#B4975A",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#0C2340",
           "text": "#0C2340",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#B4975A"
+          ],
+          "outline": "#B4975A",
+          "side": {
+            "color": "#B4975A",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -672,13 +970,25 @@
           "base": "#006BB6",
           "trim": "#F58426",
           "text": "#FFFFFF",
-          "shorts": "#006BB6"
+          "shorts": "#006BB6",
+          "collar": [
+            "#F58426",
+            "#FFFFFF"
+          ],
+          "outline": "#FFFFFF",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#006BB6",
           "text": "#006BB6",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#006BB6",
+            "#F58426"
+          ],
+          "outline": "#006BB6",
+          "side": null
         }
       },
       "arena_coords": {
@@ -706,13 +1016,31 @@
           "base": "#007AC1",
           "trim": "#EF3B24",
           "text": "#FFFFFF",
-          "shorts": "#007AC1"
+          "shorts": "#007AC1",
+          "collar": [
+            "#002D62",
+            "#EF3B24"
+          ],
+          "outline": "#002D62",
+          "side": {
+            "color": "#002D62",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#007AC1",
           "text": "#002D62",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#007AC1",
+            "#EF3B24"
+          ],
+          "outline": "#002D62",
+          "side": {
+            "color": "#007AC1",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -740,13 +1068,25 @@
           "base": "#0077C0",
           "trim": "#000000",
           "text": "#FFFFFF",
-          "shorts": "#0077C0"
+          "shorts": "#0077C0",
+          "collar": [
+            "#000000",
+            "#C4CED4"
+          ],
+          "outline": "#000000",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#0077C0",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#0077C0",
+            "#000000"
+          ],
+          "outline": "#000000",
+          "side": null
         }
       },
       "arena_coords": {
@@ -774,13 +1114,31 @@
           "base": "#006BB6",
           "trim": "#ED174C",
           "text": "#FFFFFF",
-          "shorts": "#006BB6"
+          "shorts": "#006BB6",
+          "collar": [
+            "#ED174C",
+            "#FFFFFF"
+          ],
+          "outline": "#ED174C",
+          "side": {
+            "color": "#FFFFFF",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#006BB6",
           "text": "#006BB6",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#006BB6",
+            "#ED174C"
+          ],
+          "outline": "#ED174C",
+          "side": {
+            "color": "#006BB6",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -808,13 +1166,30 @@
           "base": "#1D1160",
           "trim": "#E56020",
           "text": "#FFFFFF",
-          "shorts": "#1D1160"
+          "shorts": "#1D1160",
+          "collar": [
+            "#E56020"
+          ],
+          "outline": "#E56020",
+          "side": {
+            "color": "#E56020",
+            "on": "shorts"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#E56020",
           "text": "#1D1160",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#1D1160",
+            "#E56020"
+          ],
+          "outline": "#E56020",
+          "side": {
+            "color": "#E56020",
+            "on": "shorts"
+          }
         }
       },
       "arena_coords": {
@@ -842,13 +1217,19 @@
           "base": "#000000",
           "trim": "#E03A3E",
           "text": "#FFFFFF",
-          "shorts": "#000000"
+          "shorts": "#000000",
+          "collar": [],
+          "outline": "#E03A3E",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#E03A3E",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [],
+          "outline": "#E03A3E",
+          "side": null
         }
       },
       "arena_coords": {
@@ -876,13 +1257,31 @@
           "base": "#5A2D81",
           "trim": "#63727A",
           "text": "#FFFFFF",
-          "shorts": "#5A2D81"
+          "shorts": "#5A2D81",
+          "collar": [
+            "#5A2D81",
+            "#FFFFFF"
+          ],
+          "outline": "#5A2D81",
+          "side": {
+            "color": "#5A2D81",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#5A2D81",
           "text": "#5A2D81",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#5A2D81",
+            "#000000"
+          ],
+          "outline": "#5A2D81",
+          "side": {
+            "color": "#5A2D81",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -910,13 +1309,33 @@
           "base": "#000000",
           "trim": "#C4CED4",
           "text": "#FFFFFF",
-          "shorts": "#000000"
+          "shorts": "#000000",
+          "collar": [
+            "#C4CED4",
+            "#000000",
+            "#C4CED4"
+          ],
+          "outline": null,
+          "side": {
+            "color": "#C4CED4",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#000000",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#000000",
+            "#FFFFFF",
+            "#000000"
+          ],
+          "outline": "#C4CED4",
+          "side": {
+            "color": "#000000",
+            "on": "both"
+          }
         }
       },
       "arena_coords": {
@@ -944,13 +1363,19 @@
           "base": "#CE1141",
           "trim": "#000000",
           "text": "#FFFFFF",
-          "shorts": "#CE1141"
+          "shorts": "#CE1141",
+          "collar": [],
+          "outline": "#FFFFFF",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#CE1141",
           "text": "#000000",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [],
+          "outline": "#000000",
+          "side": null
         }
       },
       "arena_coords": {
@@ -978,13 +1403,25 @@
           "base": "#5B2B82",
           "trim": "#6CAEDF",
           "text": "#FFFFFF",
-          "shorts": "#5B2B82"
+          "shorts": "#5B2B82",
+          "collar": [
+            "#000000",
+            "#6CAEDF"
+          ],
+          "outline": "#000000",
+          "side": null
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#5B2B82",
           "text": "#5B2B82",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#5B2B82",
+            "#6CAEDF"
+          ],
+          "outline": null,
+          "side": null
         }
       },
       "arena_coords": {
@@ -1012,13 +1449,30 @@
           "base": "#E31837",
           "trim": "#002B5C",
           "text": "#FFFFFF",
-          "shorts": "#E31837"
+          "shorts": "#E31837",
+          "collar": [
+            "#002B5C"
+          ],
+          "outline": "#FFFFFF",
+          "side": {
+            "color": "#002B5C",
+            "on": "both"
+          }
         },
         "alt": {
           "base": "#FFFFFF",
           "trim": "#002B5C",
           "text": "#E31837",
-          "shorts": "#FFFFFF"
+          "shorts": "#FFFFFF",
+          "collar": [
+            "#E31837",
+            "#002B5C"
+          ],
+          "outline": "#002B5C",
+          "side": {
+            "color": "#E31837",
+            "on": "shorts"
+          }
         }
       },
       "arena_coords": {

@@ -18,15 +18,36 @@ const PASSES = 8;
 const STRENGTH = 0.6; // share of the neighbor average taken each pass, at full strength
 const PLAYER_HEIGHT_M = 1.98;
 
+export interface SmoothOptions {
+  joints: string[];
+  region: { outer: readonly [number, number]; core: readonly [number, number] };
+  passes: number;
+  strength: number;
+}
+
+/** The default: neck and shoulders only. */
+export const SHOULDERS: SmoothOptions = { joints: SHOULDER_JOINTS, region: REGION, passes: PASSES, strength: STRENGTH };
+
+/**
+ * Experimental (`--torso-weights`): the whole jersey, so the chest lettering doesn't tear where
+ * Meshy's spine weights change abruptly between neighboring vertices.
+ */
+export const TORSO: SmoothOptions = {
+  joints: ["Hips", "Spine", "Spine1", ...SHOULDER_JOINTS],
+  region: { outer: [0.95, 1.74], core: [1.05, 1.66] },
+  passes: 40,
+  strength: 0.8,
+};
+
 const smoothstep = (a: number, b: number, x: number) => {
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
 
-export function smoothShoulderWeights(doc: Document): { vertices: number } {
+export function smoothShoulderWeights(doc: Document, opts: SmoothOptions = SHOULDERS): { vertices: number } {
   const skin = doc.getRoot().listSkins()[0];
   const jointNames = skin.listJoints().map((j) => j.getName().replace(/^mixamorig:?/, ""));
-  const watched = new Set(SHOULDER_JOINTS.map((n) => jointNames.indexOf(n)).filter((i) => i >= 0));
+  const watched = new Set(opts.joints.map((n) => jointNames.indexOf(n)).filter((i) => i >= 0));
   let changed = 0;
 
   for (const mesh of doc.getRoot().listMeshes()) {
@@ -81,9 +102,9 @@ export function smoothShoulderWeights(doc: Document): { vertices: number } {
       const amount = new Float64Array(nG);
       for (let g = 0; g < nG; g++) {
         const y = yOf[g];
-        const fade = smoothstep(REGION.outer[0], REGION.core[0], y) * (1 - smoothstep(REGION.core[1], REGION.outer[1], y));
+        const fade = smoothstep(opts.region.outer[0], opts.region.core[0], y) * (1 - smoothstep(opts.region.core[1], opts.region.outer[1], y));
         const touches = [...weights[g].keys()].some((k) => watched.has(k));
-        amount[g] = touches ? fade * STRENGTH : 0;
+        amount[g] = touches ? fade * opts.strength : 0;
       }
 
       // Neighbors over triangle edges, between groups.
@@ -99,7 +120,7 @@ export function smoothShoulderWeights(doc: Document): { vertices: number } {
       }
 
       let cur = weights;
-      for (let pass = 0; pass < PASSES; pass++) {
+      for (let pass = 0; pass < opts.passes; pass++) {
         const next = cur.map((m) => new Map(m));
         for (let g = 0; g < nG; g++) {
           const s = amount[g];

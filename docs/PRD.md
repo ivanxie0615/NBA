@@ -13,7 +13,7 @@ A website that makes an ML model fun to use. A visitor lands on an arena drawn i
 - Betting odds, betting advice, or any gambling features.
 - User accounts, logins, saved picks.
 - Live in-game win probability (possible v2).
-- Real player likenesses, official uniforms, or official logos anywhere but the home team's logo at center court (decided Nov 2026).
+- Real player likenesses, or official logos anywhere but the home team's logo at center court and the team's own marks on the 3D jerseys (decided Nov 2026). The jerseys replicate each team's current Icon and Association uniforms, without the Nike swoosh, sponsor patches or NBA logo.
 
 ## 2. Users
 

@@ -163,7 +163,7 @@ LightGBM on macOS needs `brew install libomp` (CI's Ubuntu image already has it)
 - Keep the initial JS and 3D payload small. Compress models (meshopt or Draco) and use compressed textures. See `docs/ASSET_PIPELINE.md`.
 
 **Brand and IP**
-- Use team **city and nickname text and colors**. The one exception (the user's decision, Nov 2026, risk accepted): each team's **official primary logo** at center court of the 3D court, from NBA.com's CDN, cleaned of scripts and stored in `web/public/logos/{ABBR}.svg`. Don't use logos anywhere else, and never the NBA's league logo, team wordmark artwork, or real player likenesses or headshots. Players are shown as name, number and initials.
+- Use team **city and nickname text and colors**. Two exceptions (the user's decisions, Nov 2026, risk accepted): each team's **official primary logo** at center court of the 3D court, from NBA.com's CDN, cleaned of scripts and stored in `web/public/logos/{ABBR}.svg`; and the 3D players' **jerseys**, which replicate each team's current Nike Icon (primary) and Association (alt) uniforms as shown on NBA LockerVision, including the team's wordmark and graphics (`docs/ASSET_PIPELINE.md` section 5, Phase 15). Even on jerseys, leave off the Nike swoosh, sponsor patches and the NBA league logo. Don't use logos or wordmark artwork anywhere else, never the NBA's league logo, and never real player likenesses or headshots. Players are shown as name, number and initials.
 - The site says it's an unofficial fan project, not affiliated with the NBA, once: on the Docs → Limitations page (`web/content/docs/limitations.mdx`). The user's decision (Nov 2026): don't put it in the footer, on the home page, or in page descriptions.
 
 **Database**
