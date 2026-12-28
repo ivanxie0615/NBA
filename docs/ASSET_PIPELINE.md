@@ -1,5 +1,7 @@
 # 3D asset pipeline: Tip-Off
 
+> **Archived, for reference only (Dec 2026).** The 3D site was removed from the working code, and the scripts and files named here exist only in tag `3d-site-v1` and branch `archive/3d-site`. See [3D_ARCHIVE.md](3D_ARCHIVE.md).
+
 How the player, jerseys, hoop and environment get made, from ChatGPT images through Meshy to optimized files in `web/public/`. No Blender step is needed: the scripts in `web/scripts/assets/` do the renaming, optimizing and masks.
 
 > **Key decision:** build **one** base player, rig and animate it **once**, and make each team's jersey a **texture swap** on that same model. Don't generate 30 separate 3D models. Separate models would differ in body shape and face, need 30 rigs and 30 rounds of animation, and cost far more credits. They would also make the cinematic code much harder, because every model would have different bones and clip timings.
