@@ -27,7 +27,7 @@ const ALL_GAMES = SEASON_GAMES.reduce((n, s) => n + s.games, 0);
 
 const STEPS = [
   { id: "data", name: "Data", hint: "Eleven seasons of box scores" },
-  { id: "features", name: "Features", hint: "A matchup as 56 numbers" },
+  { id: "features", name: "Features", hint: `A matchup as ${FEATURE_COUNT} numbers` },
   { id: "model", name: "Model", hint: "Weighing the evidence" },
   { id: "prediction", name: "Prediction", hint: "Published, then graded" },
   { id: "games", name: "Games", hint: "Today's picks, explained" },

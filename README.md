@@ -1,32 +1,25 @@
 # NBA Game Predictor
 
-**Who wins tonight?** Pick the winner of any NBA game by clicking a hologram player on a 3D court, watch your pick take the shot, then see what the model thinks: the win chance, the reasons behind it, the projected score, both teams' numbers and advanced stats, and each player's projected line. During games, the win chance and player lines update live.
+**Who wins tonight?** A model's pick for every NBA game, with the win chance, the reasons behind it, the projected score, both teams' numbers and advanced stats, and each player's projected line. During games, the win chance and player lines update live.
 
 **Live:** https://nba-alpha-olive.vercel.app
 
 > Unofficial fan project. Not affiliated with or endorsed by the NBA or any team. Not betting advice.
 
-![Picking the Hawks: the camera swings round the Hawks player to a side-on view of the court, he hits a long jump shot through the far basket, and the results screen comes in beside a close-up of him with "You're right", the Hawks' numbers and their league ranks.](docs/images/cinematic.gif)
-
 ## What's on the site
 
-- **Predict** (home): today's games, one at a time, as two hologram players standing at center court in the home team's arena. Hover a player and he pops out; click him to pick his team. The other player fades away, the camera swings round, and your pick shoots at the far basket. It goes in if your pick is right (by the final score once a game is over, by the model's call before then). The results sit beside a close-up of the player: the verdict, the team's record, form and scoring, its advanced stats with league ranks, its last 10 games and its top 8 projected player lines. Scroll the same column for the full breakdown: the model's win chance next to a simple Elo baseline, the reasons in plain words ("Hawks better rested"), the projected score, the advanced matchup, the season series and the other team. A corner button switches to the other team.
-- **Game pages** (`/game/[id]`): the same breakdown for one game on a shareable page, with both teams' 8 projected player lines (80% ranges, true shooting and usage) and the real numbers marked against them once it's final. While a game is on, a win-probability chart follows the score and each projected player's line shows what he has so far and his projected final, refreshing about every 30 seconds. Finished games keep their chart.
+- **Today's games** (home): the day's games with the model's pick for each, linking to the full breakdown. This page is temporary: a 2D daily game is replacing the earlier 3D home page, which is [archived](docs/3D_ARCHIVE.md).
+- **Game pages** (`/game/[id]`): one game in full on a shareable page: the model's win chance next to a simple Elo baseline, the reasons in plain words ("Hawks better rested"), the projected score, the advanced matchup, each team's form, the season series, and both teams' 8 projected player lines (80% ranges, true shooting and usage) and the real numbers marked against them once it's final. While a game is on, a win-probability chart follows the score and each projected player's line shows what he has so far and his projected final, refreshing about every 30 seconds. Finished games keep their chart.
 - **Season odds** (`/odds`): 10,000 simulations of the rest of the season, updated each morning: every team's projected record, chance of each seed, and playoff and title chances, with how they've moved. Once the postseason starts, the real bracket goes on top, with each team's chance to win its series.
 - **Team pages** (`/teams`, `/teams/[abbr]`): one team's season: its Elo rating and league rank over time, its season odds, every game with the model's pick and whether it was right, upcoming predictions and advanced stats.
 - **Model performance** (`/performance`): the model graded on every finished game next to Elo and "always pick the home team": accuracy, log loss, Brier score, a rolling accuracy chart, calibration, the best and worst calls, the projected scores' average miss, and recent picks, for this season and last. Play-in and playoff games are graded in their own view.
-- **How it works** (`/how-it-works`): a five-chapter scroll story from box scores to the 3D shot, following one example game.
+- **How it works** (`/how-it-works`): a five-chapter scroll story from box scores to the day's picks, following one example game.
 - **Docs** (`/docs`): the technical write-up: data, features, leakage, models, calibration, explanations, player projections, projected scores, season odds, the live models, the pipeline and the limitations.
 
 | | |
 |---|---|
-| ![The home page: Hornets at Hawks, two hologram players in their team's jerseys standing in the center circle of the Hawks' court with its logo, the stands behind them, "Click a player to pick who wins" below.](docs/images/home.webp) | ![The results screen after picking the Hawks: "You're right", the model's 68% chance, the Hawks' record and form, and nine advanced stats with league ranks, beside a close-up of the Hawks player.](docs/images/results.webp) |
-| ![Further down the results column: the 68% to 32% win chance bar, the reasons in plain words with bars for each team, and the advanced matchup comparing both teams stat by stat with their ranks.](docs/images/breakdown.webp) | ![A finished game's player lines: both teams' eight players with projected minutes, points, rebounds and assists, each with its range and the real number marked with a check or a cross, plus true shooting and usage.](docs/images/game-players.webp) |
-| ![The model performance page: this season's accuracy, log loss and Brier score next to Elo and the home team, a rolling accuracy chart and the calibration chart.](docs/images/performance.webp) | ![The how-it-works scroll story, chapter 3: the example game's reasons stacking up from a 57% starting point toward the prediction.](docs/images/how-it-works.webp) |
-
-![A docs page, Explaining predictions: how each prediction is split exactly into the reasons shown on the site.](docs/images/docs.webp)
-
-<p align="center"><img src="docs/images/phone.webp" width="260" alt="The home page on a phone: the two hologram players side by side on the court under their team names, with 'Tap a player to pick who wins' at the bottom."></p>
+| ![A finished game's player lines: both teams' eight players with projected minutes, points, rebounds and assists, each with its range and the real number marked with a check or a cross, plus true shooting and usage.](docs/images/game-players.webp) | ![The model performance page: this season's accuracy, log loss and Brier score next to Elo and the home team, a rolling accuracy chart and the calibration chart.](docs/images/performance.webp) |
+| ![The how-it-works scroll story, chapter 3: the example game's reasons stacking up from a 57% starting point toward the prediction.](docs/images/how-it-works.webp) | ![A docs page, Explaining predictions: how each prediction is split exactly into the reasons shown on the site.](docs/images/docs.webp) |
 
 ## How good it is
 
@@ -111,16 +104,16 @@ More in the [technical docs](https://nba-alpha-olive.vercel.app/docs) and in [`d
 
 - **ML:** Python 3.12, uv, pandas, scikit-learn, LightGBM, Optuna, MLflow, pandera, pytest, ruff
 - **Data:** Postgres on Neon; Drizzle (the schema) on the web side, SQLAlchemy on the Python side
-- **Web:** Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS, three.js with React Three Fiber, drei and postprocessing, GSAP, zustand, Recharts, MDX
+- **Web:** Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS, GSAP, Recharts, MDX
 - **Hosting:** Vercel (site), Neon (database), GitHub Actions (daily predictions, live games, weekly retrain, monitoring, score sync)
 
 ## Repo layout
 
 ```
 ml/            Python pipeline (uv): ingest, features, models, predict, simulate, publish, the `tipoff` CLI
-web/           Next.js site: the 3D scene, pages, MDX docs, the database schema (lib/db/schema.ts)
+web/           Next.js site: pages, MDX docs, the database schema (lib/db/schema.ts)
 shared/        teams.json (ids, names, colors) and factors.json (the readable reasons)
-docs/          planning specs: PRD, design, architecture, ML plan, asset pipeline, roadmap
+docs/          planning specs: PRD, design, architecture, ML plan, roadmap, the 3D archive
 scripts/       the pre-push git hook
 pipeline.yaml  local CI (the same checks as GitHub Actions)
 .github/       CI and the scheduled jobs
@@ -167,7 +160,7 @@ A local fallback for the daily job can be installed on a Mac (`ml/scripts/instal
 
 ## Credits
 
-The 3D player was generated for this project with Meshy; the arena, court, crowd, hoop and effects are drawn in code. Team names and colors, plus each home team's logo at center court (trademarks of their teams and the NBA, from NBA.com, used only to identify the team); no league logo, wordmarks or real player likenesses. Data from NBA.com's public endpoints. Full credits in [`web/public/CREDITS.md`](web/public/CREDITS.md).
+Team names and colors are used only to identify the teams (trademarks of their teams and the NBA); no logos, wordmarks or real player likenesses. Data from NBA.com's public endpoints. Full credits in [`web/public/CREDITS.md`](web/public/CREDITS.md).
 
 ## License
 

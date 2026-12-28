@@ -4,10 +4,11 @@ Guidance for Claude Code when working in this repository. Read this first, every
 
 ## What this project is
 
-An NBA game outcome and player stat forecaster with an interactive 3D website. The site has **no brand name** (the user's decision, Nov 2026): its title is **NBA Game Predictor** (`SITE_NAME` in `web/lib/site.ts`) and its mark is a plain basketball (`web/components/ball-mark.tsx`). "Tip-Off" was the old working name; it survives only in code identifiers (the `tipoff` Python package and CLI) and older docs headings.
+An NBA game outcome and player stat forecaster with a website. The site has **no brand name** (the user's decision, Nov 2026): its title is **NBA Game Predictor** (`SITE_NAME` in `web/lib/site.ts`) and its mark is a plain basketball (`web/components/ball-mark.tsx`). "Tip-Off" was the old working name; it survives only in code identifiers (the `tipoff` Python package and CLI) and older docs headings.
 
 - A **Python ML pipeline** (`ml/`) ingests NBA data, builds features, trains models, and writes daily predictions to Postgres.
-- A **Next.js website** (`web/`) hosted on Vercel reads those predictions and presents them through a 3D scene: two players in team jerseys, a "Predict who wins" button, and a cinematic where the winning team's player hits a shot, after which the stats appear.
+- A **Next.js website** (`web/`) hosted on Vercel reads those predictions. The home page is becoming a **2D daily game**; until it's built, `/` is a temporary list of today's games.
+- The 3D site it replaces (hologram players, the shot cinematic) is archived: tag `3d-site-v1`, branch `archive/3d-site`, guide in `docs/3D_ARCHIVE.md`. Don't add three.js back without the user asking.
 - The website also has technical docs explaining the ML, so it doubles as a portfolio piece.
 
 The full specs live in `docs/`:
@@ -15,10 +16,11 @@ The full specs live in `docs/`:
 | File | What it covers |
 |---|---|
 | `docs/PRD.md` | Product requirements, user flow, pages, edge cases |
-| `docs/DESIGN.md` | Visual design, 3D scene, the prediction cinematic storyboard |
+| `docs/DESIGN.md` | Visual design and each page's layout |
 | `docs/ARCHITECTURE.md` | System design, repo layout, DB schema, data flow |
 | `docs/ML_PLAN.md` | Data, features, leakage rules, models, evaluation |
-| `docs/ASSET_PIPELINE.md` | How 3D models/textures are made (ChatGPT -> Meshy -> web) |
+| `docs/3D_ARCHIVE.md` | The archived 3D site: where it is, how to run it, which files aren't in git |
+| `docs/ASSET_PIPELINE.md` | Archived, for reference: how the 3D models/textures were made |
 | `docs/ROADMAP.md` | Phased build plan with checkboxes. **Work from this.** |
 
 ## How to work in this repo
@@ -45,11 +47,11 @@ The full specs live in `docs/`:
 │   └── notebooks/         # exploration only; nothing imports from here
 ├── web/                   # Next.js (App Router, TypeScript)
 │   ├── app/
-│   ├── components/        # ui/, scene/ (3D), charts/
+│   ├── components/        # ui/, home/, game/, how-it-works/, odds/, performance/, team/, docs/
 │   ├── content/docs/      # MDX for the website's /docs section
 │   ├── lib/
-│   └── public/models, public/textures
-├── assets-src/            # raw generated assets (ChatGPT images, Meshy exports). Large files git-ignored.
+│   └── public/
+├── assets-src/            # raw art of the archived 3D site, git-ignored (docs/3D_ARCHIVE.md). Leave it alone.
 ├── scripts/pre-push       # git hook: runs pipeline.yaml locally (skips if `pipeline` isn't installed)
 ├── pipeline.yaml          # local CI for the `pipeline` runner; mirrors ci.yml
 └── .github/workflows/
@@ -155,15 +157,14 @@ LightGBM on macOS needs `brew install libomp` (CI's Ubuntu image already has it)
 
 **Web**
 - The website **never** runs model inference. It only reads precomputed predictions from Postgres.
-- Server Components fetch data. 3D runs in Client Components loaded with `dynamic(..., { ssr: false })`.
+- Server Components fetch data. Use Client Components only where a page needs interaction.
 - Cache Components are on: cache data with `'use cache'` + `cacheLife(...)`, never `export const revalidate`. Anything per request (`searchParams`, "today", `Math.random`) goes inside `<Suspense>` after `await connection()`. Client hooks that read the URL (`usePathname`) in the layout need a `<Suspense>` boundary.
-- `?webgl=0` forces the 2D fallback for testing.
-- Respect `prefers-reduced-motion`: skip the cinematic and go straight to results; holograms, stars, the game cards and the camera hold still.
-- The site must stay usable on mobile and when WebGL fails (provide a 2D fallback).
-- Keep the initial JS and 3D payload small. Compress models (meshopt or Draco) and use compressed textures. See `docs/ASSET_PIPELINE.md`.
+- Respect `prefers-reduced-motion`: animations hold still or skip to their end state.
+- The site must stay usable on mobile: no sideways scrolling at 360 px wide.
+- Keep the initial JS small (the temporary home page loads about 150 KB gzipped on phones).
 
 **Brand and IP**
-- Use team **city and nickname text and colors**. The one exception (the user's decision, Nov 2026, risk accepted): each team's **official primary logo** at center court of the 3D court, from NBA.com's CDN, cleaned of scripts and stored in `web/public/logos/{ABBR}.svg`. Don't use logos anywhere else, and never the NBA's league logo, team wordmark artwork, or real player likenesses or headshots. Players are shown as name, number and initials.
+- Use team **city and nickname text and colors** only. No team logos, no league logo, no wordmark artwork, no official uniform designs, and never real player likenesses or headshots. Players are shown as name, number and initials. (The exceptions made for the 3D site ended with it.)
 - The site says it's an unofficial fan project, not affiliated with the NBA, once: on the Docs → Limitations page (`web/content/docs/limitations.mdx`). The user's decision (Nov 2026): don't put it in the footer, on the home page, or in page descriptions.
 
 **Database**
@@ -171,13 +172,13 @@ LightGBM on macOS needs `brew install libomp` (CI's Ubuntu image already has it)
 - Commands write to the dev branch by default. Only the daily job (and explicit `--target prod`) writes to prod.
 
 **Secrets**
-- Never commit `.env*` files except `.env.example`. Secrets: `DATABASE_URL`, `DATABASE_URL_PROD`, `MESHY_API_KEY`, and in Vercel only `CRON_SECRET` and `GITHUB_DISPATCH_TOKEN` (the Vercel Schedules that start the daily workflow). Don't print them or ask the user to paste them into chat.
+- Never commit `.env*` files except `.env.example`. Secrets: `DATABASE_URL`, `DATABASE_URL_PROD`, and in Vercel only `CRON_SECRET` and `GITHUB_DISPATCH_TOKEN` (the Vercel Schedules that start the daily workflow). Don't print them or ask the user to paste them into chat.
 
 ## Tech stack (decided)
 
 - ML: Python 3.12, uv, pandas, scikit-learn, LightGBM and/or XGBoost, SHAP, MLflow, pytest, ruff, nba_api
 - DB: Postgres (Neon), Drizzle ORM on the web side, SQLAlchemy/psycopg on the Python side
-- Web: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, three.js + @react-three/fiber + @react-three/drei + @react-three/postprocessing, GSAP (camera/cinematic timeline), zustand (scene state machine), Recharts (charts), MDX (docs)
+- Web: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui, GSAP (the how-it-works scroll story), Recharts (charts), MDX (docs)
 - Hosting: Vercel (web), Neon (DB), GitHub Actions (scheduled jobs that don't touch stats.nba.com)
 
 Use the latest stable versions at setup time and pin them.

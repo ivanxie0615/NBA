@@ -106,27 +106,25 @@ GitHub cron runs in UTC, so Actions times drift by an hour with DST (shown for E
 │   └── notebooks/                # EDA only
 ├── web/
 │   ├── app/
-│   │   ├── page.tsx                      # home (server: fetch slate) → <HomeExperience/>
+│   │   ├── page.tsx                      # home: today's games (temporary, until the 2D game)
 │   │   ├── how-it-works/page.tsx         # static scroll story (content in lib/story.ts)
 │   │   ├── performance/page.tsx
 │   │   ├── odds/page.tsx                 # season odds (season_odds)
 │   │   ├── docs/[[...slug]]/page.tsx     # MDX
 │   │   ├── game/[id]/page.tsx (+ opengraph-image.tsx)
 │   ├── components/
-│   │   ├── scene/                # Canvas, Player, Hoop, Ball, Lights, CameraRig, Cinematic
-│   │   ├── home/                 # GameDrawer (today's cards), MatchupHeader, TeamLabel (pick buttons), ResultsView
-│   │   ├── how-it-works/         # Chapter (ScrollTrigger progress), the chapter visuals, the chapter 5 hologram
+│   │   ├── home/                 # GameList (today's games)
+│   │   ├── how-it-works/         # Chapter (ScrollTrigger progress), the chapter visuals
 │   │   ├── charts/               # WinProbBar, FactorBars, CalibrationChart, RollingAccuracy
 │   │   └── ui/                   # shadcn components
 │   ├── lib/
 │   │   ├── db/ (schema.ts, client.ts, queries.ts)   # Drizzle
 │   │   ├── teams.ts               # imports ../../shared/teams.json
-│   │   ├── scene-store.ts         # zustand state machine
 │   │   └── factor-copy.ts         # feature name → human copy
 │   ├── content/docs/*.mdx
-│   └── public/models, public/textures/jerseys
-├── assets-src/                   # raw ChatGPT/Meshy outputs (git-ignored or Git LFS)
-├── scripts/assets/               # meshy_pipeline.py, optimize_assets.sh
+│   └── public/
+├── assets-src/                   # raw art of the archived 3D site (git-ignored; docs/3D_ARCHIVE.md)
+├── scripts/pre-push              # local CI before each push
 └── .github/workflows/ ci.yml, schedule-sync.yml, results-sync.yml, freshness-check.yml, live.yml, monitor.yml
 ```
 
@@ -312,36 +310,17 @@ create table live_player_lines (
 
 Next.js 16 with **Cache Components** (`cacheComponents: true`): route-segment `revalidate` no longer exists.
 
-- `app/page.tsx` renders a static shell and, inside `<Suspense>`, a request-time `Home` that calls `await connection()`, reads `searchParams.game`, computes "today" in ET, and loads the slate. With no `?game=` (or one that isn't today's), `defaultGame` picks today's next game that hasn't started (`lib/slate.ts`); the client then writes `?game=` into the URL with `history.replaceState`, so refreshes and shares keep the game.
-- `getSlate(today)` (`lib/db/queries.ts`) is a `'use cache'` function with `cacheLife('minutes')` (stale 5 min, revalidate 1 min). It wraps `fetchSlate(db, today)`, a plain function that the tests run against Postgres. It returns today's games in tip-off order and, only when today has none, the closest later day with games (`next`), with `current_game_predictions` (live beats backfill). It also loads the season's finished regular-season games before that day and works out each team's numbers (`lib/team-stats.ts`: record, home/away, last 10, streak, points for/against, margin, rest) and the season series, so the results screen needs no extra request. Advanced stats come with it (`advancedFor`): one query sums every team's box scores (and its opponents') this season before the day, one sums the projected players' (with their teams' totals in those games, for usage, and their last 5); `lib/advanced-stats.ts` turns the sums into ratings, pace, the Four Factors, league ranks, true shooting, usage and per-36. `fetchGameDetail` does the same for one game. Each game also carries its projected player lines from `current_player_projections` (one whole set per game, split by team, most projected minutes first; `lib/players.ts`) and its projected score from `current_score_predictions` (a left join; `score` is null without one; `lib/score.ts`). Past days are never returned. The team pages and `/performance` (`fetchGradedSeasons`) join the same view, and `/performance` grades it with `scoreGrades` (mean absolute errors against Elo's margin and the league scoring level, 80% range coverage).
+- `app/page.tsx` renders a static shell and, inside `<Suspense>`, the day's games: it calls `await connection()`, computes "today" in ET, loads the slate and lists it (`components/home/game-list.tsx`, a Server Component with no JavaScript of its own). Temporary, until the 2D game.
+- `getSlate(today)` (`lib/db/queries.ts`) is a `'use cache'` function with `cacheLife('minutes')` (stale 5 min, revalidate 1 min). It wraps `fetchSlate(db, today)`, a plain function that the tests run against Postgres. It returns today's games in tip-off order and, only when today has none, the closest later day with games (`next`), with `current_game_predictions` (live beats backfill). It also loads the season's finished regular-season games before that day and works out each team's numbers (`lib/team-stats.ts`: record, home/away, last 10, streak, points for/against, margin, rest) and the season series, so a game's full breakdown needs no extra request. Advanced stats come with it (`advancedFor`): one query sums every team's box scores (and its opponents') this season before the day, one sums the projected players' (with their teams' totals in those games, for usage, and their last 5); `lib/advanced-stats.ts` turns the sums into ratings, pace, the Four Factors, league ranks, true shooting, usage and per-36. `fetchGameDetail` does the same for one game. Each game also carries its projected player lines from `current_player_projections` (one whole set per game, split by team, most projected minutes first; `lib/players.ts`) and its projected score from `current_score_predictions` (a left join; `score` is null without one; `lib/score.ts`). Past days are never returned. The team pages and `/performance` (`fetchGradedSeasons`) join the same view, and `/performance` grades it with `scoreGrades` (mean absolute errors against Elo's margin and the league scoring level, 80% range coverage).
 - `/docs/[[...slug]]` imports `web/content/docs/{slug}.mdx` (`@next/mdx`; `mdx-components.tsx` maps links and adds `<Diagram>`), prerendered for every page in `lib/docs.ts` (`DOC_SECTIONS`, the single list behind the sidebar, static params and previous/next). "On this page" comes from `docToc(slug)`, which reads the MDX source's headings (cached for good).
 - `/performance` reads `getGradedSeasons()` (cached, `cacheLife('hours')`, after `await connection()` so the page renders per request and CI builds need no database): every finished regular-season game with its `current_game_predictions` row, by season. `lib/performance.ts` turns a season into a summary (metrics vs Elo and the home-team baseline, rolling accuracy, calibration, best and worst calls, the last 150 picks) that a client component charts with Recharts.
-- Live win probability (Phase 20): `fetchGameDetail` adds the game's `win_probability` row (null before tip-off); the game page's chart (`components/game/win-probability.tsx`, a client component) asks `GET /api/win-probability/[id]` about every 30 seconds while the game is on and the tab is visible. The home page's game cards ask `GET /api/win-probability?ids=...` (up to 20 games) the same way for the latest chance. Both routes read through `'use cache'` helpers with a 15-second `cacheLife` (`getWinProbability`, `getLiveChances`), so visitors share reads; the job rewrites a live row about every 30 seconds. `lib/win-prob.ts` holds the clock labels and chart arithmetic.
+- Live win probability (Phase 20): `fetchGameDetail` adds the game's `win_probability` row (null before tip-off); the game page's chart (`components/game/win-probability.tsx`, a client component) asks `GET /api/win-probability/[id]` about every 30 seconds while the game is on and the tab is visible. `GET /api/win-probability?ids=...` (up to 20 games) gives a list of games their latest chances; nothing calls it since the 3D home page was archived, and it's kept for the 2D game. Both routes read through `'use cache'` helpers with a 15-second `cacheLife` (`getWinProbability`, `getLiveChances`), so visitors share reads; the job rewrites a live row about every 30 seconds. `lib/win-prob.ts` holds the clock labels and chart arithmetic.
 - Live player lines (Phase 22): for a live game, `fetchGameDetail` adds its `live_player_lines` row; the game page's player tables (`components/game/live-player-tables.tsx`, a client component) ask `GET /api/live-player-lines/[id]` about every 30 seconds while the game is on and the tab is visible, through `getLivePlayerLines` (the same 15-second `cacheLife`). `lib/live-lines.ts` shapes the rows; the site computes nothing.
 - `/odds` reads `getSeasonOdds()` (cached, `cacheLife('hours')`, after `await connection()`): the newest `season_odds` day, the day about a week earlier (the change column) and every day's playoff and title chances this season (the trend chart). `lib/odds.ts` formats and sorts; a client component draws both conference tables and the chart.
 - `/teams/[abbr]` reads `getTeamPage(abbr, today)` (cached, `cacheLife('hours')`, after `await connection()`): the team's `season_odds` days this season (rating, rank that day, odds), its games with `current_game_predictions` (graded and upcoming) and its `team_game_stats` totals. No new tables: everything comes from what the daily job already writes. `lib/team-page.ts` holds the pure helpers. The 30 pages are prerendered shells (`generateStaticParams`); `proxy.ts` sends any other casing (`/teams/LAL`) to the lowercase URL with a 308 before rendering. `/teams` reads `getSeasonOdds()`, which now carries each team's `rating`.
 - `/game/[id]` reads `getGameDetail(id)` (cached, `cacheLife('minutes')`; wraps `fetchGameDetail`): the game for any day (with its player lines and, once final, their real numbers), plus each team's last 10 results and the season series, from the same finished-games query. The page reads `params` inside `<Suspense>` (no `generateStaticParams`), and `generateMetadata` and `opengraph-image.tsx` use the same cached call.
 - DB driver (`lib/db/client.ts`, server-only): Neon's HTTP driver for `*.neon.tech` URLs, node-postgres otherwise (local Docker, CI).
 - Env: `next.config.ts` loads the repo-root `.env` with `@next/env` (`forceReload`, because Next has already cached `web/`'s env by then). Vercel sets `DATABASE_URL` itself.
-- `<HomeExperience>` (client) holds UI state in the zustand scene store. The 3D scene is loaded with `next/dynamic` and `ssr: false`; without WebGL (or if the scene crashes) a 2D fallback renders, and `?webgl=0` forces it.
-- Picking a card updates the store and the URL (`replaceState`, no server round trip); all of the day's games ship with the page.
-- Prediction data ships with the page, so pressing Predict triggers no network call. The cinematic starts instantly.
-
-### Scene state machine (zustand)
-```ts
-type Phase = 'loading' | 'idle' | 'revealing' | 'shooting' | 'results' | 'returning';
-interface SceneState {
-  phase: Phase;
-  game: SlateGame;           // selected
-  winner: 'home' | 'away' | null;
-  instantResults: boolean;   // user toggle / reduced motion
-  predict(): void;           // idle -> revealing
-  skip(): void;              // any -> results
-  back(): void;              // results -> returning -> idle
-  selectGame(id: string): void; // only allowed in idle/results
-}
-```
-As built: `lib/scene-store.ts` holds `phase`, `gameId`, `pick` and `viewing` (whose numbers the results screen shows) and `instantResults`, with a pure `transition(state, event)` (events: predict with the picked side, view, revealDone, shotDone, skip, back, returned, select), plus UI-only `hover` and a `cinematic` flag. `components/scene/matchup.tsx` watches `phase` and owns one GSAP timeline per prediction: it moves the camera (through `camera-override.ts`, which the camera rig blends toward), turns the picked player, switches his clips, flies the ball on `lib/shot-path.ts` (in or out by `verdict`), frames the viewed team on the results screen, and sends `revealDone`/`shotDone`/`returned` itself. Skip seeks the timeline to its `results` label. When the 3D scene isn't mounted (2D fallback), `cinematic` is false and the home page advances the phases on short timers.
 
 ### Search and analytics
 
@@ -356,7 +335,6 @@ As built: `lib/scene-store.ts` holds `phase`, `gameId`, `pick` and `viewing` (wh
 | `DATABASE_URL` | ml (dev runs), web | local `.env`: the Neon `dev` branch, **direct** host (branched from main with its data; auto-delete set to Never). Vercel: set by the Neon integration (main branch) |
 | `DATABASE_URL_PROD` | ml daily job | local `.env`: Neon main branch, **direct** (non-`-pooler`) host. GitHub secret `DATABASE_URL` holds the same value (mapped to `DATABASE_URL_PROD` in workflows) |
 | `MLFLOW_TRACKING_URI` | ml | local `.env` (default `sqlite:///<repo>/ml/mlflow.db`, artifacts in `ml/mlartifacts/`) |
-| `MESHY_API_KEY` | scripts/assets | local `.env` only |
 | `NEXT_PUBLIC_SITE_URL` | web (canonical links, sitemap, share images) | optional; defaults to the production vercel.app URL (`web/lib/site.ts`). Set in Vercel when a custom domain is connected |
 
 The Neon project was created through the Vercel integration; its main branch is prod (Postgres 18). The site only reads, so Vercel previews reading prod is harmless and needs no separate setting. A Neon `dev` branch is for local web development (the Neon HTTP driver can't talk to plain Postgres). Branches in this Vercel-linked project are tied to Vercel deployments and the create dialog defaults to auto-deleting after a day, so `dev` must be created by hand with auto-delete set to Never (Branches → Create a branch manually); if it disappears, recreate it that way and copy its direct connection string into `.env`. The pipeline's dev runs and the DB tests use Postgres 18 in Docker (`docker compose up -d db`, port 5433). Migrations: `pnpm db:generate` → commit `web/drizzle/*.sql` → `pnpm db:migrate` (dev, then `DATABASE_URL=$DATABASE_URL_PROD pnpm db:migrate`) → `pnpm db:seed`.

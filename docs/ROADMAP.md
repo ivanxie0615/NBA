@@ -322,14 +322,16 @@ Notes:
 - The `current_player_projections` view selects `p.*`, which Postgres expands at creation, so the migration has to recreate it to show the new column.
 
 ## Phase 15: Team jerseys
+> **Stopped (2026-12-28):** the 3D site is archived, so the open steps below aren't planned. The unfinished work is on branch `archive/3d-site`.
+
 Replica jerseys (the user's decision, Nov 2026: each team's current Icon and Association uniform from NBA LockerVision, without the Nike swoosh, sponsor patches or NBA logo). Guide: `assets-src/prompts/team_retexture.md`.
 - [x] Research: every team's Icon and Association trim from LockerVision; collar layers, lettering outline and side stripes in `shared/teams.json` (used by the shader-tint fallback)
 - [x] Reference photos saved (`assets-src/jerseys/{ABBR}/lockervision_{primary,alt}.jpg`, git-ignored); ChatGPT prompt and Meshy steps written
-- [ ] Pilot: LAL and BOS, both editions (4 Meshy retextures, user)
-- [ ] Build: check UVs match, composite the uniform pixels onto the original texture, compress to `web/public/textures/jerseys/{ABBR}/{primary,alt}.webp` (≤ 400 KB), budget test
-- [ ] Site: load only the two teams' textures; number drawn in code on top; hologram pass unchanged; shader tint as the fallback
-- [ ] The other 28 teams (56 retextures, user), then review every jersey in `/dev/compare/jersey`
-- [ ] Player build: torso skin-weight smoothing (`--torso-weights`) and 2048 textures, if the payload allows
+- (not done) Pilot: LAL and BOS, both editions (4 Meshy retextures, user)
+- (not done) Build: check UVs match, composite the uniform pixels onto the original texture, compress to `web/public/textures/jerseys/{ABBR}/{primary,alt}.webp` (≤ 400 KB), budget test
+- (not done) Site: load only the two teams' textures; number drawn in code on top; hologram pass unchanged; shader tint as the fallback
+- (not done) The other 28 teams (56 retextures, user), then review every jersey in `/dev/compare/jersey`
+- (not done) Player build: torso skin-weight smoothing (`--torso-weights`) and 2048 textures, if the payload allows
 
 Notes:
 - The shared white base can't carry clean trim: Meshy painted its collar and armhole edges raggedly, so trim computed from them (UV mask, per-vertex distance, analytic cut, baked edge distance; all tried in `/dev/compare`) came out wobbly. The trim has to be painted into the texture along the garment, which Retexture does.
@@ -579,6 +581,25 @@ Notes:
 - One-time 2025-26 tests (2026-12-24): `live-v2` 0.4453 log loss against 0.4477 for live-v1, the validation gap again but not significant on one season (−0.0060 to +0.0011); live-v1's report is kept as `test_live_2025-26_v1`. Playoff live lines 3.10 / 1.31 / 0.84 against 3.48 / 1.43 / 0.90 for so far plus rate, ranges 80 to 82%. Nothing changed after them.
 - First night on prod, checked with 12 of 15 games final and 3 on: all 15 charts on `live-v2`, final scores right. Replaying the 12 with the prod model gives the stored charts only with who's on the floor (average gap at most 0.0005; 0.003 to 0.028 without), so the lineups were used. 3 of about 190 players' final live lines differ from the box score by one rebound or assist, most likely corrections after the final update.
 - No migration.
+
+## Phase 26: Archive the 3D site
+The home page becomes a 2D daily game (the user's decision, 2026-12-28). First the 3D site is archived and removed. Guide: `docs/3D_ARCHIVE.md`.
+
+- [x] Tag `3d-site-v1` (main at `5763f95`) and branch `archive/3d-site` (the same plus the unfinished Phase 15 jerseys), both on GitHub
+- [x] 3D scene, home experience, dev pages, asset scripts, models, textures, logos, tests and packages removed on branch `2d-game`
+- [x] Temporary home page: today's games; how-it-works chapter 5 with flat jerseys instead of the hologram
+- [x] Docs, site copy and share image
+- [ ] Back up the raw 3D files that aren't in git (user; list in `docs/3D_ARCHIVE.md`)
+- [ ] Merge `2d-game` to main (when the user says so)
+
+Notes:
+- Home page JavaScript (gzipped, production build, same data): 622 KB to 204 KB on desktop, 591 KB to 149 KB on phones. The 3D page also loaded about 1.8 MB of models and textures.
+- Fixed on the way: `/performance`, `/how-it-works` and long game titles were wider than a phone's screen.
+- Neon's quota ran out (HTTP 402) around 2026-12-27, which took down the live site's data and every scheduled job. Checks here ran on a local Postgres.
+
+## Phase 27: The 2D daily game
+- [ ] Decide the game's rules and flow (PRD section 3) and its look (DESIGN section 2)
+- [ ] Build it at `/`, replacing the temporary list
 
 ## Later ideas
 - (none yet)
