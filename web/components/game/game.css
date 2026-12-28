@@ -85,7 +85,8 @@
 }
 .breakdown__title {
   margin-top: 0.4rem;
-  font-size: clamp(2.2rem, 6vw, 4.2rem);
+  /* On phones, small enough that the longest nickname fits. */
+  font-size: max(min(8.6vw, 2.2rem), min(6vw, 4.2rem));
   line-height: 0.95;
   font-weight: 850;
   text-transform: uppercase;

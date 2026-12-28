@@ -28,7 +28,7 @@ export default function Page() {
   return (
     <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-28 pb-20 sm:px-6">
       <p className="eyebrow">Report card</p>
-      <h1 className="mt-3 font-display text-5xl leading-[0.95] font-extrabold uppercase sm:text-7xl">
+      <h1 className="mt-3 font-display text-[clamp(1.5rem,8.6vw,3rem)] leading-[0.95] font-extrabold uppercase sm:text-7xl">
         Model performance
       </h1>
       <p className="mt-5 max-w-2xl text-lg text-muted-foreground">

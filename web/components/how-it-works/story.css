@@ -6,6 +6,8 @@
 .story {
   width: 100%;
   flex: 1;
+  /* The visuals' glow reaches past the screen on phones (clip, not hidden: chapters are sticky). */
+  overflow-x: clip;
 }
 
 /* --- Hero ---------------------------------------------------------------------------------- */
