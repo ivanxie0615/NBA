@@ -267,7 +267,7 @@ export function GameBreakdown({ detail }: { detail: GameDetail }) {
         )}
       </section>
 
-      <Link href="/" className="breakdown__back">
+      <Link href="/games" className="breakdown__back">
         <span aria-hidden>←</span> Today&apos;s games
       </Link>
     </article>

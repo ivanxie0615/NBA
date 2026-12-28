@@ -95,7 +95,8 @@ export async function fetchStoredSet(db: Db, day: string): Promise<StoredSet | n
 
 // Shared by every visitor, so a busy day costs the database one read per 15 seconds. Lock times are
 // in the cached set and compared with the clock on each request, so a lock is never late.
-const CACHE = { stale: 30, revalidate: 15, expire: 300 };
+// After 30 quiet seconds the next visitor waits for a fresh read instead of getting the old copy.
+const CACHE = { stale: 30, revalidate: 15, expire: 30 };
 
 export async function getStoredSet(day: string): Promise<StoredSet | null> {
   "use cache";

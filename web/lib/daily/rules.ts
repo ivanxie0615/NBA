@@ -79,6 +79,13 @@ export interface PublicQuestion {
   answers: PublicAnswer[];
 }
 
+/** A game with its teams' nicknames filled in, for sentences. */
+export interface PublicGameNames {
+  id: string;
+  home: string;
+  away: string;
+}
+
 export interface PublicSet {
   day: string;
   prevDay: string | null;

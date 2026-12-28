@@ -37,7 +37,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark ${archivo.variable} ${jetbrains.variable} h-full antialiased`}>
+    // The home page's script marks <html> before React arrives (app/page.tsx).
+    <html lang="en" suppressHydrationWarning className={`dark ${archivo.variable} ${jetbrains.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"

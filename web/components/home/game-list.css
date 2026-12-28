@@ -1,4 +1,4 @@
-/* The home page's list of games (components/home/game-list.tsx). */
+/* The games page's list of games (components/home/game-list.tsx). */
 .game-list {
   display: grid;
   gap: 0.75rem;

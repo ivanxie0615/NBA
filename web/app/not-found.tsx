@@ -12,7 +12,7 @@ export default function NotFound() {
       title="No such page"
       actions={
         <>
-          <StatusAction href="/">Today&apos;s games</StatusAction>
+          <StatusAction href="/">Play today&apos;s questions</StatusAction>
           <StatusLink href="/performance">Model performance</StatusLink>
           <StatusLink href="/docs">Docs</StatusLink>
         </>

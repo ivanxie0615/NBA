@@ -4,10 +4,10 @@ Guidance for Claude Code when working in this repository. Read this first, every
 
 ## What this project is
 
-An NBA game outcome and player stat forecaster with a website. The site has **no brand name** (the user's decision, Nov 2026): its title is **NBA Game Predictor** (`SITE_NAME` in `web/lib/site.ts`) and its mark is a plain basketball (`web/components/ball-mark.tsx`). "Tip-Off" was the old working name; it survives only in code identifiers (the `tipoff` Python package and CLI) and older docs headings.
+An NBA game outcome and player stat forecaster with a website. The daily game is called **Seven Shots** (the user's choice, Dec 2026; only in `GAME_NAME` in `web/lib/site.ts`). The rest of the site has **no brand name** (the user's decision, Nov 2026): its title is **NBA Game Predictor** (`SITE_NAME` in `web/lib/site.ts`) and its mark is a plain basketball (`web/components/ball-mark.tsx`). "Tip-Off" was the old working name; it survives only in code identifiers (the `tipoff` Python package and CLI) and older docs headings.
 
 - A **Python ML pipeline** (`ml/`) ingests NBA data, builds features, trains models, and writes daily predictions to Postgres.
-- A **Next.js website** (`web/`) hosted on Vercel reads those predictions. The home page is becoming a **2D daily game**; until it's built, `/` is a temporary list of today's games.
+- A **Next.js website** (`web/`) hosted on Vercel reads those predictions. The home page is **Seven Shots**, a 2D daily game (`components/shots/`, `lib/daily/`); the model's picks for today's games are at `/games`.
 - The 3D site it replaces (hologram players, the shot cinematic) is archived: tag `3d-site-v1`, branch `archive/3d-site`, guide in `docs/3D_ARCHIVE.md`. Don't add three.js back without the user asking.
 - The website also has technical docs explaining the ML, so it doubles as a portfolio piece.
 
@@ -165,7 +165,7 @@ LightGBM on macOS needs `brew install libomp` (CI's Ubuntu image already has it)
 - Cache Components are on: cache data with `'use cache'` + `cacheLife(...)`, never `export const revalidate`. Anything per request (`searchParams`, "today", `Math.random`) goes inside `<Suspense>` after `await connection()`. Client hooks that read the URL (`usePathname`) in the layout need a `<Suspense>` boundary.
 - Respect `prefers-reduced-motion`: animations hold still or skip to their end state.
 - The site must stay usable on mobile: no sideways scrolling at 360 px wide.
-- Keep the initial JS small (the temporary home page loads about 150 KB gzipped on phones).
+- Keep the initial JS small (the home page loads about 154 KB gzipped).
 
 **Brand and IP**
 - Use team **city and nickname text and colors** only. No team logos, no league logo, no wordmark artwork, no official uniform designs, and never real player likenesses or headshots. Players are shown as name, number and initials. (The exceptions made for the 3D site ended with it.)

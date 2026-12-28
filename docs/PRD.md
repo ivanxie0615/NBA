@@ -27,14 +27,18 @@ A website that makes an ML model fun to use: a **2D daily game** on the home pag
 
 To be written with the 2D game.
 
-### 3.1 Home page (`/`), temporary
+### 3.1 Home page (`/`): Seven Shots
+- Seven questions per game day, the same for everyone. Intro, 7 questions, the visitor's shot chart waiting for results, then the final score. Rules in ROADMAP Phase 27, design in DESIGN section 2.
+- Returning visitors see how their last picks did first, then today's questions.
+- A share button with the score and how each shot did, never player or team names.
+- No accounts: picks, history and streak stay in the browser.
+
+### 3.1b Today's games (`/games`)
 - Today's games only (ET), in tip-off order: tip-off time (ET), live or final score, both teams, and the model's pick with its chance. Each links to `/game/[id]`.
-- A game without a prediction says why (pending, postponed, not covered).
-- **No games today:** the page says so and lists the closest later day that has games.
 
 ### 3.4 Other pages (nav bar)
 
-Top nav: **Today's games** (home) · **How it works** · **Model performance** · **Season odds** · **Docs** · GitHub icon link.
+Top nav: **Seven Shots** (home) · **The model**, a menu with Today's games, How it works, Model performance, Season odds and Docs · GitHub link.
 
 | Route | Audience | Content |
 |---|---|---|

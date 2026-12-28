@@ -106,7 +106,8 @@ GitHub cron runs in UTC, so Actions times drift by an hour with DST (shown for E
 │   └── notebooks/                # EDA only
 ├── web/
 │   ├── app/
-│   │   ├── page.tsx                      # home: today's games (temporary, until the 2D game)
+│   │   ├── page.tsx                      # home: Seven Shots, the daily game (components/shots, lib/daily)
+│   │   ├── games/page.tsx                # today's games with the model's picks
 │   │   ├── how-it-works/page.tsx         # static scroll story (content in lib/story.ts)
 │   │   ├── performance/page.tsx
 │   │   ├── odds/page.tsx                 # season odds (season_odds)

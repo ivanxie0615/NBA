@@ -2,45 +2,69 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ArenaLoader } from "@/components/arena-loader";
-import { GameList } from "@/components/home/game-list";
-import { dayLabel, shortDate, todayET } from "@/lib/dates";
-import { getSlate } from "@/lib/db/queries";
-import { pageMeta, SITE_DESCRIPTION } from "@/lib/site";
+import { Court } from "@/components/shots/court";
+import { Game } from "@/components/shots/game";
+import "@/components/shots/shots.css";
+import type { Daily, TeamMap } from "@/components/shots/types";
+import { getDailyDay, getStoredSet } from "@/lib/daily/queries";
+import { publicSet } from "@/lib/daily/rules";
+import { STORAGE_KEY } from "@/lib/daily/storage";
+import { todayET } from "@/lib/dates";
+import { GAME_DESCRIPTION, GAME_IMAGE, GAME_NAME, pageMeta } from "@/lib/site";
+import { teams } from "@/lib/teams";
 
-export const metadata: Metadata = pageMeta({ title: "NBA Game Predictor", description: SITE_DESCRIPTION, path: "/" });
+export const metadata: Metadata = pageMeta({
+  title: `${GAME_NAME}: the daily NBA prediction game`,
+  description: GAME_DESCRIPTION,
+  path: "/",
+  image: GAME_IMAGE,
+});
 
-/** Today's games, or the next game day's when today has none. */
-async function Games() {
-  // "Today" is per request, never part of a prerender.
+const TEAMS: TeamMap = Object.fromEntries(teams.map((t) => [t.team_id, { abbr: t.abbr, city: t.city, name: t.name, color: t.colors.primary }]));
+
+async function Today() {
+  // "Today" and the locks are per request, never part of a prerender.
   await connection();
-  const { today, games, next } = await getSlate(todayET());
-  if (games.length) return <GameList heading={shortDate(today)} games={games} />;
-  if (!next) return <p className="mt-8 text-muted-foreground">No games today, and none are scheduled yet.</p>;
+  const now = new Date();
+  const day = await getDailyDay(todayET(now));
+  const set = day.state === "ready" ? await getStoredSet(day.day) : null;
+  const daily: Daily = set ? { state: "ready", set: publicSet(set, now.getTime()) } : day.state === "ready" ? { state: "none" } : day;
+  return <Game initial={daily} now={now.getTime()} teams={TEAMS} />;
+}
+
+/** The same first screen without today's part, so nothing jumps when the questions arrive. */
+function Shell() {
   return (
-    <>
-      <p className="mt-8 text-muted-foreground">No games today. The next ones:</p>
-      <GameList heading={dayLabel(next.day, today)} games={next.games} />
-    </>
+    <div className="shots" data-wait="">
+      <div className="stage stage--intro">
+        <div className="stage__side">
+          <h1 className="wordmark">{GAME_NAME}</h1>
+          <p className="lede">
+            Seven questions on tonight&apos;s NBA games. Every pick is a shot: the rarer it is, the farther out you take it, and the more it&apos;s worth.
+          </p>
+          <div className="thumb">
+            <button type="button" className="btn" disabled>
+              Play
+            </button>
+          </div>
+        </div>
+        <div className="stage__court">
+          <Court shots={[]} painted />
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** Temporary home page: a plain list of today's games, until the 2D daily game replaces it. */
+// Runs before the first paint: storage says whether to hold back the intro (shots.css).
+const PLAYED = `try{if(localStorage.getItem(${JSON.stringify(STORAGE_KEY)}))document.documentElement.dataset.played=""}catch{}`;
+
 export default function Page() {
   return (
-    <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-28 pb-20 sm:px-6">
-      <h1 className="font-display text-4xl leading-none font-extrabold uppercase sm:text-6xl">Today&apos;s games</h1>
-      <p className="mt-4 max-w-prose text-muted-foreground">
-        The model&apos;s pick for every game. Open one for the reasons, the projected score and the player lines.
-      </p>
-      <Suspense
-        fallback={
-          <div className="h-80">
-            <ArenaLoader label="Loading today's games" />
-          </div>
-        }
-      >
-        <Games />
+    <main id="main" className="flex-1">
+      <script dangerouslySetInnerHTML={{ __html: PLAYED }} />
+      <Suspense fallback={<Shell />}>
+        <Today />
       </Suspense>
     </main>
   );

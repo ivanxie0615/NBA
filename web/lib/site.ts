@@ -10,6 +10,17 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nba-alpha-
 export const SITE_DESCRIPTION =
   "Who wins tonight? A model's pick for every NBA game: win chances, the reasons behind them, projected scores and player lines, and an honest report card.";
 
+/** The daily game on the home page. Its name appears nowhere else as text: change it here. */
+export const GAME_NAME = "Seven Shots";
+export const GAME_DESCRIPTION =
+  "Seven questions about tonight's NBA games. Every pick is a shot: the rarer it is, the farther out you take it and the more it's worth. Free, no sign-up.";
+export const GAME_IMAGE = {
+  url: "/game-card",
+  width: 1200,
+  height: 630,
+  alt: `${GAME_NAME}: the daily NBA prediction game, on a painted half court.`,
+};
+
 /** Absolute URL for a site path ("/docs" -> "https://…/docs"). */
 export function absoluteUrl(path: string): string {
   return `${SITE_URL}${path === "/" ? "" : path}`;

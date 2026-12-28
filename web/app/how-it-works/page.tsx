@@ -165,7 +165,7 @@ export default function Page() {
           stay up next to what really happened.
         </p>
         <p className="story-actions">
-          <Link href="/" className="story-cta">
+          <Link href="/games" className="story-cta">
             See today&apos;s games
           </Link>
           <Link href="/docs" className="story-link">

@@ -634,10 +634,14 @@ Notes:
 - Without accounts, someone calling the pick route by hand can look up tiers before settling on an answer. The page itself never receives them.
 
 ### Step 3: design
-- [ ] The user picks one of 5 names (kept in one constant)
-- [ ] Shot-chart game at `/`: intro, 7 questions, waiting, final score, returning visitors, spoiler-free share
-- [ ] Keyboard, screen reader, no meaning by color alone, reduced motion
-- [ ] Nav: the game first, the rest under "The model"; today's games list moves to its own page there
+- [x] The user picks one of 5 names (kept in one constant): **Seven Shots**, `GAME_NAME` in `web/lib/site.ts`
+- [x] Shot-chart game at `/`: intro, 7 questions, waiting, final score, returning visitors, spoiler-free share
+- [x] Keyboard, screen reader, no meaning by color alone, reduced motion
+- [x] Nav: the game first, the rest under "The model"; today's games list moved to `/games`
+
+Notes:
+- Checked in a browser at 360, 768, 860, 1000 and 1280 px: all 7 questions, a re-pick, a half score, a void, a miss, blocked and cleared storage, and the screen before the questions are out. The re-pick, void and half score used results set by hand in a scratch database.
+- The day's set is cached 15 seconds, and at most 30 when nobody is on the site, so an old copy never reaches the first visitor after a quiet spell.
 
 ### Step 4: check
 - [ ] Tests: scoring, ties, voids, locks, time zones, days with no games, storage failures; a browser test that plays 7 questions, reloads and sees settled results

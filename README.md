@@ -8,7 +8,8 @@
 
 ## What's on the site
 
-- **Today's games** (home): the day's games with the model's pick for each, linking to the full breakdown. This page is temporary: a 2D daily game is replacing the earlier 3D home page, which is [archived](docs/3D_ARCHIVE.md).
+- **Seven Shots** (home): a daily game of seven questions on that day's NBA games. Each pick is a shot on a half court: the rarer it is, the farther out it's taken and the more it's worth. (It replaced an earlier 3D home page, which is [archived](docs/3D_ARCHIVE.md).)
+- **Today's games** (`/games`): the day's games with the model's pick for each, linking to the full breakdown.
 - **Game pages** (`/game/[id]`): one game in full on a shareable page: the model's win chance next to a simple Elo baseline, the reasons in plain words ("Hawks better rested"), the projected score, the advanced matchup, each team's form, the season series, and both teams' 8 projected player lines (80% ranges, true shooting and usage) and the real numbers marked against them once it's final. While a game is on, a win-probability chart follows the score and each projected player's line shows what he has so far and his projected final, refreshing about every 30 seconds. Finished games keep their chart.
 - **Season odds** (`/odds`): 10,000 simulations of the rest of the season, updated each morning: every team's projected record, chance of each seed, and playoff and title chances, with how they've moved. Once the postseason starts, the real bracket goes on top, with each team's chance to win its series.
 - **Team pages** (`/teams`, `/teams/[abbr]`): one team's season: its Elo rating and league rank over time, its season odds, every game with the model's pick and whether it was right, upcoming predictions and advanced stats.

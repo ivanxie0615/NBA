@@ -8,7 +8,7 @@ export default function GameNotFound() {
       title="No such game"
       actions={
         <>
-          <StatusAction href="/">Tonight&apos;s games</StatusAction>
+          <StatusAction href="/games">Tonight&apos;s games</StatusAction>
           <StatusLink href="/performance">Every graded game</StatusLink>
         </>
       }
