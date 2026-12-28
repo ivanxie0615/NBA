@@ -12,16 +12,21 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from tipoff.config import CONFIG_DIR
 from tipoff.daily_game.history import EXTRA, decayed_rates
 from tipoff.models.players import STATS
 
 ALL_STATS = (*STATS, *EXTRA)
 BINS = 8
+SPREAD_PATH = CONFIG_DIR / "daily_game_spread.json"
+GRID = 301  # quantiles kept per pool in the saved file
 MIN_WIDTH = 1.0  # a range side is never treated as narrower than this
 HALFLIFE = 25.0  # games; chosen in ml/reports/daily_game.md with PRIOR_MIN
 PRIOR_MIN = 50.0  # minutes at the league's rate
@@ -157,6 +162,27 @@ class Simulator:
             "p1": ((rank == 1) & ok).mean(0), "p23": (second & ok).mean(0),
             "p45": (fourth & ok).mean(0), "plays": chance,
         }, index=rows.index)  # fmt: skip
+
+
+def save_simulator(sim: Simulator, fit_on: str, path: Path = SPREAD_PATH) -> None:
+    """The spread of results as a small JSON file (each pool as ``GRID`` quantiles)."""
+    q = np.linspace(0, 1, GRID)
+    out = {
+        "fit_on": fit_on,
+        "edges": {s: [round(float(v), 4) for v in e] for s, e in sim.shapes.edges.items()},
+        "pools": {s: [[round(float(v), 3) for v in np.quantile(p, q)] for p in ps]
+                  for s, ps in sim.shapes.pools.items()},
+        "size": {s: round(v, 4) for s, v in sim.counts.size.items()},
+        "plays": {k: round(v, 4) for k, v in sorted(sim.plays.items())},
+    }  # fmt: skip
+    path.write_text(json.dumps(out, separators=(",", ":")) + "\n")
+
+
+def load_simulator(path: Path = SPREAD_PATH, n: int = 20_000) -> tuple[Simulator, str]:
+    d = json.loads(path.read_text())
+    shapes = Shapes({s: np.array(e) for s, e in d["edges"].items()},
+                    {s: [np.array(p) for p in ps] for s, ps in d["pools"].items()})  # fmt: skip
+    return Simulator(shapes, CountModel(d["size"]), d["plays"], n), d["fit_on"]
 
 
 def place_draws(y: np.ndarray, on: np.ndarray, kind: str) -> np.ndarray:

@@ -119,6 +119,8 @@ def decayed_rates(player_games: pd.DataFrame, rows: pd.DataFrame, halflife: floa
     the previous 365 days with ``prior_min`` minutes. Also the last-10 averages (the baseline)."""
     pg = player_games[player_games["minutes"] > 0].sort_values(["player_id", "game_date"])
     pg = pg[["player_id", "game_date", "minutes", *EXTRA]].reset_index(drop=True)
+    # One time precision on both sides, or merge_asof refuses.
+    pg["game_date"] = pg["game_date"].astype("datetime64[ns]")
     by, cols = pg["player_id"], ["minutes", *EXTRA]
     x = pg[cols].astype(float)
     # Weighted sums: ewm mean x ewm weight total, per player.
@@ -134,7 +136,9 @@ def decayed_rates(player_games: pd.DataFrame, rows: pd.DataFrame, halflife: floa
     year = day.rolling("365D", closed="left").sum()
     league = year[EXTRA].div(year["minutes"], axis=0).add_prefix("lg_").reset_index()
 
-    want = rows[["player_id", "game_date"]].assign(i=np.arange(len(rows))).sort_values("game_date")
+    want = rows[["player_id", "game_date"]].assign(i=np.arange(len(rows)))
+    want["game_date"] = want["game_date"].astype("datetime64[ns]")
+    want = want.sort_values("game_date")
     got = pd.merge_asof(want, state.sort_values("game_date"), on="game_date", by="player_id",
                         allow_exact_matches=False)  # fmt: skip
     got = pd.merge_asof(got, league, on="game_date").sort_values("i")
@@ -190,7 +194,8 @@ def build_season(staged_all: Staged, season: str) -> dict[str, pd.DataFrame]:
                             on=["game_date", "team_id", "player_id"], how="left")  # fmt: skip
     # own_play_prob is missing when his team hadn't filed (or there was no report).
     players["availability"] = players["status"].where(
-        players["status"].notna(), np.where(players["own_play_prob"].isna(), "No report", "Clear"))
+        players["status"].notna(), np.where(players["own_play_prob"].isna(), "No report", "Clear")
+    )
     keep_cols = ["role", "season", "game_id", "game_date", "team_id", "opp_team_id", "player_id",
                  "player_name", "played", "availability", *TARGETS, *EXTRA,
                  *(f"{s}_l10" for s in STATS), "min_l10",

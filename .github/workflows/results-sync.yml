@@ -36,3 +36,6 @@ jobs:
         run: uv sync --locked
       - if: steps.gate.outputs.skip != 'true'
         run: uv run tipoff sync --target prod
+      - name: Settle the daily game (backstop for the game-night job)
+        if: steps.gate.outputs.skip != 'true'
+        run: uv run tipoff game settle --target prod

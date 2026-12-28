@@ -96,9 +96,11 @@ def predict_date(
     engine=None,
     injuries: pd.DataFrame | None = None,
     snapshot: str = "am",
+    save: bool = True,
 ) -> pd.DataFrame:
     """Predictions for the games scheduled on ``day`` that haven't been played: regular season,
     play-in and playoffs (a playoff game is dropped once its series is over).
+    ``save=False`` (the daily game, for a future day) writes no files, so nothing can publish them.
     ``injuries``: the staged injury report snapshots including ``day``'s
     (``ingest.injury_report.day_snapshot``); None means no report."""
     staged_games = pd.read_parquet(STAGED_DIR / "games.parquet")
@@ -146,6 +148,8 @@ def predict_date(
         "source": "live",
         "injury_snapshot": snapshot if injuries is not None else None,
     })  # fmt: skip
+    if not save:
+        return out
     PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
     (PREDICTIONS_DIR / "live").mkdir(exist_ok=True)
     out.to_parquet(PREDICTIONS_DIR / "live" / f"{day.isoformat()}.parquet", index=False)

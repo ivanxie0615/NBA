@@ -100,8 +100,9 @@ def _rows_for_publish(top: pd.DataFrame, sched: pd.DataFrame, info: dict[str, An
 
 
 def project_date(
-    day: date, model_source: str = "mlflow", engine=None, injuries: pd.DataFrame | None = None
-) -> pd.DataFrame:
+    day: date, model_source: str = "mlflow", engine=None, injuries: pd.DataFrame | None = None,
+    save: bool = True,
+) -> pd.DataFrame:  # fmt: skip
     """Projections for the players in ``day``'s unplayed games (a postseason day only while the
     postseason blend is adopted). With the injury
     report (``injuries``, as for ``predict_date``), players listed Out or Doubtful aren't
@@ -143,6 +144,8 @@ def project_date(
     top = top_players(rows, pred)
     out = _rows_for_publish(top, sched, info, digest, "live")
     out["injury_status"] = injury_status(out, injuries, day)
+    if not save:
+        return out
     (PREDICTIONS_DIR / "players").mkdir(parents=True, exist_ok=True)
     out.to_parquet(PREDICTIONS_DIR / "players" / f"{day.isoformat()}.parquet", index=False)
     return out

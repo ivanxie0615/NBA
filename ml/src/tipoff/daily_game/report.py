@@ -18,12 +18,12 @@ from tipoff.daily_game.replay import (
     season_options,
     tier_table,
 )
-from tipoff.daily_game.scoring import TIERS, Rules, TierSet
+from tipoff.daily_game.scoring import LIVE_RULES, TIERS, Rules
 from tipoff.teams import load_teams
 
 TUNE, CHECK = REPLAY_SEASONS[:-1], REPLAY_SEASONS[-1]
 STARTING = Rules()
-SUGGESTED = Rules(winner=TierSet(cuts=(0.45, 0.15, 0.05)))
+SUGGESTED = LIVE_RULES
 PATH = REPORTS_DIR / "daily_game.md"
 LABEL = {"win": "Winner", "pts": "points", "reb": "rebounds", "ast": "assists", "blk": "blocks",
          "stl": "steals", "fg3m": "threes"}  # fmt: skip

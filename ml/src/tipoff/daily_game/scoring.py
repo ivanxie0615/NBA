@@ -41,6 +41,11 @@ class Rules:
         return asdict(self)
 
 
+# In force on the site (the user's choice after the replay, 2026-12-28): the starting scores, with
+# winners Common from 45% instead of 35% (ml/reports/daily_game.md).
+LIVE_RULES = Rules(winner=TierSet(cuts=(0.45, 0.15, 0.05)))
+
+
 def share(kind: str, place: int | None) -> float:
     """Share of the full score for a place (1 = first). None: no place."""
     shares = PLACES[kind]

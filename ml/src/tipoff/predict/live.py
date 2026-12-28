@@ -153,12 +153,14 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
         minutes=340), lookahead: timedelta = timedelta(minutes=20),
         fetch: Callable[[str], dict] = get_cdn_json, clock: Callable[[], datetime] = lambda:
         datetime.now(UTC), sleep: Callable[[float], None] = time.sleep,
-        player_model=None, ratings: Mapping[int, float] | None = None) -> LiveRun:  # fmt: skip
+        player_model=None, ratings: Mapping[int, float] | None = None,
+        settle: Callable[[], object] | None = None) -> LiveRun:  # fmt: skip
     """Loop until today's games are all final (or none is due before the budget runs out).
     With ``player_model``, games with published player projections also get their players' live
     lines (Phase 22; the play-in and playoffs since Phase 25) from the same play-by-play document;
     a failure there never stops the win probability. ``ratings``: each player's lineup rating
-    before today, for who's on the floor."""
+    before today, for who's on the floor. ``settle``: called on every update once a game is over
+    (the daily game's results); a failure there never stops the charts."""
     run = LiveRun()
     start = clock()
     deadline = start + budget
@@ -177,6 +179,11 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
         board = board[board["game_id"].str[:3].isin(("002", "004", "005"))]
         if not board.empty:
             _update_games(engine, board)
+        if settle is not None and (board["status"] == "final").any():
+            try:
+                settle()
+            except Exception:
+                log.exception("settling the daily game")
         done = _final_written(engine, board.loc[board["status"] == "final", "game_id"].tolist())
         todo = board[(board["status"] == "live")
                      | ((board["status"] == "final") & ~board["game_id"].isin(done))]  # fmt: skip

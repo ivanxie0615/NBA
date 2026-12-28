@@ -986,6 +986,7 @@ def live(
     import os
     from datetime import timedelta
 
+    from tipoff.daily_game.store import settle as settle_game
     from tipoff.db import get_engine
     from tipoff.ingest.pbp_floor import ratings_now
     from tipoff.predict.live import run_live
@@ -1003,7 +1004,10 @@ def live(
         typer.echo(f"live: no player ratings ({type(e).__name__}: {e})")
         ratings = None
     run = run_live(engine, model, interval=interval, budget=timedelta(minutes=budget_minutes),
-                   player_model=player_model, ratings=ratings)  # fmt: skip
+                   player_model=player_model, ratings=ratings,
+                   settle=lambda: settle_game(engine))  # fmt: skip
+    # The last box score can take a few minutes to be marked final.
+    _settle_game(engine, tries=1 if run.handoff else 10)
     typer.echo(f"live ({info.get('model_version')}): {run.loops} updates, {run.written} rows, "
                f"{len(run.finished)} games finished"
                + (f", {run.player_lines} player-line rows" if player_model else
@@ -1068,6 +1072,11 @@ def late_news(
             typer.echo(f"players: projections failed ({type(e).__name__}: {e})", err=True)
         return dict(zip(preds["game_id"], preds["home_win_prob"].astype(float), strict=True))
 
+    def report(now: datetime):
+        rows, injuries = job.current_report(STAGED_DIR, day, now, store)
+        _mark_ruled_out(engine, day, rows, now)
+        return rows, injuries
+
     out = os.environ.get("GITHUB_OUTPUT")
     if upcoming(datetime.now(UTC)).empty:
         typer.echo(f"late news: no games left to update on {day}")
@@ -1078,7 +1087,7 @@ def late_news(
         sync(target=target)
         run = job.watch(
             upcoming,
-            lambda now: job.current_report(STAGED_DIR, day, now, store),
+            report,
             predict_games,
             lambda games: _publish_day(day, target, only=games),
             budget=timedelta(minutes=budget_minutes),
@@ -1182,7 +1191,8 @@ def freshness_check(
     target: TargetOpt = DbTarget.dev,
     upcoming_only: Annotated[bool, typer.Option(help="Ignore games already started.")] = False,
 ) -> None:
-    """Exit 1 if any scheduled game on the date lacks a live pregame prediction."""
+    """Exit 1 if any scheduled game on the date lacks a live pregame prediction, or the daily game's
+    next set isn't out."""
     from tipoff.db import get_engine
     from tipoff.publish.freshness import missing_predictions
 
@@ -1193,6 +1203,10 @@ def freshness_check(
         raise typer.Exit(1)
     scope = "all upcoming games" if upcoming_only else "all games"
     typer.echo(f"freshness: {scope} on {day} have predictions")
+    due = _game_day(get_engine(target.value))
+    if due is not None and _day("today") == day:
+        typer.echo(f"freshness: the daily game has no questions for {due}")
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -1227,8 +1241,17 @@ def daily(
     if refresh:
         _refresh(day, target, engine, cloud)
         return
+    _settle_game(engine)
+    source = ModelSource.db if cloud else ModelSource.mlflow
     if if_needed and not missing_predictions(engine, day, upcoming_only=True):
-        typer.echo(f"daily: nothing left to publish for {day} on {target.value}")
+        if _game_day(engine) is None:
+            typer.echo(f"daily: nothing left to publish for {day} on {target.value}")
+            return
+        # A day without games (or a set that failed earlier): only the daily game is due.
+        if cloud:
+            _cloud_update(engine)
+        sync(target=target)
+        _publish_game(engine, source)
         return
     if cloud:
         _cloud_update(engine)
@@ -1236,12 +1259,12 @@ def daily(
         ingest(seasons=f"{CURRENT_SEASON}:{CURRENT_SEASON}", source=Source.all, force=False,
                dry_run=False, stage=True, verbose=False)  # fmt: skip
     sync(target=target)
-    source = ModelSource.db if cloud else ModelSource.mlflow
     staged = predict(date_=day.isoformat(), model_source=source, target=target, players=True,
                      snapshot=Snapshot.am, injury=True)  # fmt: skip
     if cloud and staged:
         _push_injuries(engine)
     _publish_if_predicted(day, target)
+    _publish_game(engine, source)
     # Player steps come after the game predictions are out, and never stop the job.
     try:
         results(target=target)
@@ -1297,6 +1320,7 @@ def _refresh(day: date, target: DbTarget, engine, cloud: bool) -> None:
     if not staged:
         typer.echo("refresh: no evening injury report snapshot; nothing re-published")
         return
+    _mark_from_staged(engine, day, Snapshot.pm)
     if cloud:
         _push_injuries(engine)
     _publish_if_predicted(day, target)
@@ -1479,6 +1503,153 @@ def state_pull(target: TargetOpt = DbTarget.dev) -> None:
 
     meta = pull_staged(get_engine(target.value))
     typer.echo(f"state: staged pulled ({meta})")
+
+
+game_app = typer.Typer(help="The daily game: publish a day's questions, settle its results.")
+app.add_typer(game_app, name="game")
+
+
+def _game_day(engine) -> date | None:
+    """The day a new question set is due for, or None (also where the tables don't exist yet)."""
+    from datetime import datetime
+
+    from tipoff.daily_game.store import next_day, ready
+    from tipoff.db import today_et
+
+    return next_day(engine, today_et(), datetime.now(UTC)) if ready(engine) else None
+
+
+def _make_set(engine, source: ModelSource, day: date):
+    """Build ``day``'s set: from the published predictions if it's today, else from predictions
+    made for the game only. None if the day has no predictions."""
+    from datetime import datetime
+
+    import pandas as pd
+
+    from tipoff.config import STAGED_DIR
+    from tipoff.daily_game.chances import load_simulator
+    from tipoff.daily_game.store import _filed, build, future_inputs, published_inputs
+    from tipoff.db import today_et
+
+    injuries, _ = _injuries_for(day, Snapshot.am)
+    if day == today_et():
+        inputs = published_inputs(engine, day, datetime.now(UTC))
+    else:
+        inputs = future_inputs(day, source.value, engine, injuries)
+    sim, fit_on = load_simulator()
+    filed = set() if injuries is None else _filed(injuries, day)
+    boxes = pd.read_parquet(STAGED_DIR / "player_games.parquet")
+    return build(day, inputs, filed, boxes, sim, spread=fit_on)
+
+
+def _publish_game(engine, source: ModelSource) -> None:
+    """The next question set, if one is due. Never stops the job that calls it."""
+    from tipoff.daily_game.store import publish as publish_set
+
+    try:
+        day = _game_day(engine)
+        if day is None:
+            return
+        made = _make_set(engine, source, day)
+        if made is None:
+            typer.echo(f"game: no predictions to build {day}'s questions from", err=True)
+            return
+        publish_set(engine, made)
+        typer.echo(f"game: {day}'s {len(made.questions)} questions published "
+                   f"({len(made.options)} answers)")  # fmt: skip
+        _mark_from_staged(engine, day, Snapshot.am)
+    except Exception as e:
+        logging.getLogger(__name__).exception("daily game")
+        typer.echo(f"game: failed ({type(e).__name__}: {e}); predictions are unaffected", err=True)
+
+
+def _mark_ruled_out(engine, day: date, rows, now) -> None:
+    from tipoff.daily_game.store import mark_ruled_out
+
+    try:
+        n = mark_ruled_out(engine, day, rows, now)
+        if n:
+            typer.echo(f"game: {n} answers newly ruled out or back on {day}")
+    except SQLAlchemyError as e:
+        typer.echo(f"game: couldn't mark ruled-out players ({type(e).__name__})", err=True)
+
+
+def _mark_from_staged(engine, day: date, snapshot: Snapshot) -> None:
+    from datetime import datetime
+
+    import pandas as pd
+
+    injuries, _ = _injuries_for(day, snapshot)
+    if injuries is not None:
+        rows = injuries[pd.to_datetime(injuries["game_date"]) == pd.Timestamp(day)]
+        _mark_ruled_out(engine, day, rows, datetime.now(UTC))
+
+
+def _settle_game(engine, tries: int = 1) -> None:
+    """Settle what's over, waiting up to ``tries`` minutes for box scores not marked final yet."""
+    import time
+
+    from tipoff.daily_game.store import settle
+
+    for i in range(tries):
+        try:
+            res = settle(engine)
+        except Exception as e:
+            typer.echo(f"game: settling failed ({type(e).__name__}: {e})", err=True)
+            return
+        if res.questions or res.sets or res.corrected:
+            typer.echo(f"game: {res.questions} questions settled, {len(res.sets)} days complete, "
+                       f"{res.corrected} answers corrected")  # fmt: skip
+        if not res.waiting or i == tries - 1:
+            return
+        time.sleep(60)
+
+
+@game_app.command("fit")
+def game_fit() -> None:
+    """How results spread around projections -> ml/config/daily_game_spread.json. Fit on 2024-25
+    (predicted by a model that never saw it); 2025-26 isn't used."""
+    import pandas as pd
+
+    from tipoff.config import STAGED_DIR
+    from tipoff.daily_game.chances import (
+        SPREAD_PATH,
+        Simulator,
+        add_count_means,
+        save_simulator,
+    )
+    from tipoff.daily_game.history import LAST_ALLOWED, load_season
+
+    boxes = pd.read_parquet(STAGED_DIR / "player_games.parquet",
+                            filters=[("season", "<=", LAST_ALLOWED)])  # fmt: skip
+    rows = add_count_means(load_season(LAST_ALLOWED)["players"], boxes)
+    save_simulator(Simulator.fit(rows[rows["role"] == "replay"]), LAST_ALLOWED)
+    typer.echo(f"Wrote {SPREAD_PATH}")
+
+
+@game_app.command("publish")
+def game_publish(
+    target: TargetOpt = DbTarget.dev,
+    model_source: Annotated[
+        ModelSource, typer.Option(help="mlflow = local registry; db = pipeline_state (cloud).")
+    ] = ModelSource.mlflow,
+) -> None:
+    """Publish the next game day's seven questions, unless they're already out."""
+    from tipoff.db import get_engine
+
+    engine = get_engine(target.value)
+    if _game_day(engine) is None:
+        typer.echo("game: no question set is due")
+        return
+    _publish_game(engine, model_source)
+
+
+@game_app.command("settle")
+def game_settle(target: TargetOpt = DbTarget.dev) -> None:
+    """Settle every question whose games are over, from final box scores (safe in CI)."""
+    from tipoff.db import get_engine
+
+    _settle_game(get_engine(target.value))
 
 
 @app.command("game-replay")
