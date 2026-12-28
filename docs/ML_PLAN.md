@@ -270,6 +270,15 @@ Each projected player's final points, rebounds and assists during a game, from h
 - **Late scratches (Phase 23):** the game-night job reads each game's box score once after tip-off (cdn.nba.com); a projected player on its inactive list is marked `out`, with no projected final. If the box score can't be read, the lines go on without it and it's tried again on the next update.
 - **Champion:** `tipoff-live-player@champion`, an MLflow pyfunc (`live-player-v1`), pushed to `pipeline_state` (`live_player_champion`) for the game-night job.
 
+## 6g. The daily game's chances (Phase 27)
+
+`ml/src/tipoff/daily_game/`, tested by `tipoff game-replay` (`ml/reports/daily_game.md`). Not live yet.
+
+- **Points, rebounds, assists:** the stored projection and 80% range set centre and spread; the shape comes from how the season before landed around its out-of-time projections, by size of projection. 5,000 simulated nights per question, players independent of each other.
+- **Blocks, steals, threes:** a negative binomial around per-minute rate x projected minutes. The rate is weighted by game (half-life 25 games) and shrunk with 50 minutes at the league's rate, both chosen on 2020-21 by log likelihood. Beats the last-10 average on all three (2020-21 negative log likelihood: blocks 0.870 against 0.899, steals 1.194 against 1.235, threes 1.408 against 1.435).
+- **Sitting out:** a player's chance of playing by injury-report line, measured on the season before. An answer's chance assumes he plays; his rivals may sit.
+- **Replay, 2021-22..2024-25:** each season predicted by models, injury play rates and spreads from earlier seasons only. The model settings (features, sizes, Elo parameters) were chosen on seasons up to 2024-25. Predicted and real chances of finishing first agree within about 3 points in every tier (Common 46% and 49%, Uncommon 22% and 22%, Rare 8.8% and 8.7%, Legendary 1.1% and 1.1% on "most" questions).
+
 ## 7. MLOps
 
 - **MLflow:** SQLite tracking store at `ml/mlflow.db`, artifacts in `ml/mlartifacts/` (both git-ignored); run `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` from `ml/`. Experiments `tipoff-game`, `tipoff-player`, `tipoff-score` and `tipoff-live`. Log params, metrics (val and test), the feature list, the data window, the calibration plot and SHAP summary plot as artifacts, and the model via `mlflow.sklearn` / `mlflow.lightgbm`.

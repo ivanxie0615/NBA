@@ -1479,3 +1479,29 @@ def state_pull(target: TargetOpt = DbTarget.dev) -> None:
 
     meta = pull_staged(get_engine(target.value))
     typer.echo(f"state: staged pulled ({meta})")
+
+
+@app.command("game-replay")
+def game_replay(
+    refresh: Annotated[
+        bool, typer.Option(help="Predict the seasons again instead of using the saved files.")
+    ] = False,
+) -> None:
+    """Replay the daily game on 2021-22..2024-25 -> ml/reports/daily_game.md. Never 2025-26."""
+    import pandas as pd
+
+    from tipoff.config import STAGED_DIR
+    from tipoff.daily_game import report
+    from tipoff.daily_game.history import REPLAY_SEASONS, load_season, tipoffs
+    from tipoff.daily_game.replay import load_options
+
+    last = [("season", "<=", REPLAY_SEASONS[-1])]
+    tips = tipoffs(REPLAY_SEASONS, pd.read_parquet(STAGED_DIR / "games.parquet", filters=last))
+    if refresh:
+        boxes = pd.read_parquet(STAGED_DIR / "player_games.parquet", filters=last)
+        for season in REPLAY_SEASONS:
+            load_season(season, refresh=True)
+            load_options(season, boxes, tips, refresh=True)
+            typer.echo(f"{season} predicted")
+    report.write(tips)
+    typer.echo(f"Wrote {report.PATH}")

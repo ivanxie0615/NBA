@@ -111,6 +111,7 @@ uv run tipoff evaluate --test --live-player  # the live player model's one-time 
 uv run tipoff train --only live-player-champion  # fit on 2019-20..2025-26, register tipoff-live-player@champion
 uv run tipoff live --target prod       # the game-night job (what .github/workflows/live.yml runs)
 uv run tipoff late-news [--target prod]  # follow the injury report until today's last tip-off, re-publish changed games (what .github/workflows/late-news.yml runs, with --cloud)
+uv run tipoff game-replay              # the daily game's scoring on 2021-22..2024-25 -> ml/reports/daily_game.md (never 2025-26)
 uv run tipoff monitor [--target prod]  # model monitor: prediction and results checks (what .github/workflows/monitor.yml runs, with --pull)
 uv run tipoff monitor --validate       # redo its rules on 2017-18..2024-25 -> ml/config/monitor.json + ml/reports/monitor_validation.md
 uv run tipoff daily --target prod --if-needed        # local fallback (launchd, scripts/daily.sh)

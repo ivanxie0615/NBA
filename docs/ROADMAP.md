@@ -600,18 +600,25 @@ Notes:
 ## Phase 27: The 2D daily game
 Seven questions per game day, the same for everyone. A pick locks, then shows how rare it was (Common, Uncommon, Rare, Legendary); points come only from what happens in the games. No accounts, timer, money or betting language. Branch `2d-game`, dev database only; no merge, prod migration or prod data change without the user.
 
-**Proposed rules (waiting for the user's OK):**
+**Rules (the user's OK for the test, 2026-12-28):**
 - A player's tier comes from his chance of finishing first **if he plays**; everyone else's chance of sitting out is simulated. A pick on a player who sits is void, so a tier that counted his own absence would hand out extra points for picking injured stars.
 - Eligible players: each team's top 8 by projected minutes, minus players listed Out or Doubtful. A place needs at least 1 of the stat. Ties share the better place, and the next place skips (1, 1, 3).
 - The maximum score is the full value of the player's own picks, without voided ones.
 - One game on the day: 1 winner, points, rebounds, assists, blocks, steals or threes, and the shortlist.
 
 ### Step 1: test the scoring, then stop
-- [ ] Chances from earlier data only: winners from the game model, points/rebounds/assists simulated from projections and 80% ranges, blocks/steals/threes from recent per-minute rates and projected minutes, against a simple baseline
-- [ ] Question picker: 7 per day, 1 to 3 games per "most" question, days with 1 or 2 games, few early locks
-- [ ] Replay 2021-22..2024-25, each season predicted by models fit on earlier seasons. Thresholds and points chosen on 2021-22..2023-24, then checked on 2024-25. The replay code can't load 2025-26
-- [ ] Four strategies (favorite, longest shot, random, best expected score): average scores, how often each tier appears, predicted chances against reality
-- [ ] Report in `ml/reports/`, 3 sample days; **the user's OK**
+- [x] Chances from earlier data only: winners from the game model, points/rebounds/assists simulated from projections and 80% ranges, blocks/steals/threes from recent per-minute rates and projected minutes, against a simple baseline
+- [x] Question picker: 7 per day, 1 to 3 games per "most" question, days with 1 or 2 games, few early locks
+- [x] Replay 2021-22..2024-25, each season predicted by models fit on earlier seasons. Thresholds and points chosen on 2021-22..2023-24, then checked on 2024-25. The replay code can't load 2025-26
+- [x] Four strategies (favorite, longest shot, random, best expected score): average scores, how often each tier appears, predicted chances against reality
+- [x] Report with 3 sample days: `ml/reports/daily_game.md` (`tipoff game-replay`)
+- [ ] **The user's OK** on the scores and the open rules
+
+Notes:
+- Starting scores pass over a whole day (2021-22..2023-24: favorite 121, longest shot 38, best expected 144 points), but not on winner questions, where the favorite is as good as perfect play (32.0 of 32.4). Suggested: winners Common from 45%. Checked on 2024-25: favorite 123, longest shot 44, best expected 149.
+- Common at 20 points instead of 25 would widen favorite to best from 20% to 34%, but the underdog would then beat the favorite on winner questions.
+- Showing a score as a share of the player's own maximum favors dull picks (favorite 56%, best expected 41%), so points should be the headline.
+- Regular season only: the playoffs, where 1 and 2 game days are common, use other projections and aren't tested yet.
 
 ### Step 2: data
 - [ ] Tables in `web/lib/db/schema.ts` with a migration (dev only); the pipeline writes each day's set once and never changes its questions or tiers
