@@ -306,6 +306,21 @@ create table live_player_lines (
 - `/performance` joins `current_game_predictions` with `games where status = 'final'`.
 - Player projections follow the same rules: live sets are only written for games that haven't tipped off (checked against the database clock in the write's transaction, with the games' rows locked), each game's set is replaced whole for its model version so a player who drops out doesn't linger, and backfilled sets (`player-vN-wf`) never touch live rows. Play-in and playoff games use the postseason blend (`player-vN-post`, backfilled as `player-vN-post-wf`). `tipoff results` fills `actual_*` from the staged box scores once a game is final; a projected player missing from a final box score gets `actual_minutes = 0`.
 
+### The daily game (migration 0010_daily_game, Phase 27)
+
+| Table | One row per | Holds |
+|---|---|---|
+| `daily_sets` | game day | season, the rules and models used, `published_at`, `settled_at` (every question has a result), `final_at` (the next morning's check is done) |
+| `daily_questions` | question (0 to 6) | kind (`winner`, `most`, `fewest`), stat, its games, the lock time when published, `settled_at` |
+| `daily_options` | answer | player or team, chance, tier, full points, `ruled_out_at`, then the result (`scored` or `void`), value, place, points |
+
+`ml/src/tipoff/daily_game/store.py` is the only writer. Every step does nothing if the tables don't exist, and none can stop the job it runs in.
+
+- **Publish** (`daily`, after the predictions; `tipoff game publish`): the next day with a game still to start, once, in one transaction. Today's set uses the published predictions. A later day's (no games today) uses predictions made for the set only: nothing goes to `game_predictions` or the files `publish` reads.
+- **Lock:** the tip-off now of the question's earliest game that isn't postponed or moved. The same rule is in `store.py` (`LOCKS`) and `web/lib/daily/rules.ts`.
+- **Ruled out** (`daily`, evening refresh, `late-news`): players listed Out before the lock can't be picked, and whoever picked them picks again. Later, or if he just doesn't play, the pick is void. So is a pick on a postponed or moved game.
+- **Settle** (`live` as games end, hourly `results-sync`, `daily` the next morning; `tipoff game settle`): from final cdn.nba.com box scores, question by question. From 9 AM ET the next day one more check picks up stat corrections, then the set is final.
+
 ## 5. Web data flow
 
 Next.js 16 with **Cache Components** (`cacheComponents: true`): route-segment `revalidate` no longer exists.
@@ -321,6 +336,8 @@ Next.js 16 with **Cache Components** (`cacheComponents: true`): route-segment `r
 - `/game/[id]` reads `getGameDetail(id)` (cached, `cacheLife('minutes')`; wraps `fetchGameDetail`): the game for any day (with its player lines and, once final, their real numbers), plus each team's last 10 results and the season series, from the same finished-games query. The page reads `params` inside `<Suspense>` (no `generateStaticParams`), and `generateMetadata` and `opengraph-image.tsx` use the same cached call.
 - DB driver (`lib/db/client.ts`, server-only): Neon's HTTP driver for `*.neon.tech` URLs, node-postgres otherwise (local Docker, CI).
 - Env: `next.config.ts` loads the repo-root `.env` with `@next/env` (`forceReload`, because Next has already cached `web/`'s env by then). Vercel sets `DATABASE_URL` itself.
+
+- The daily game (`lib/daily/`): three routes over one server-only read of the day's set, cached 15 seconds. `GET /api/daily` gives the questions and answers in name order, never a tier, chance or score. `POST /api/daily/pick` checks the lock and injury list, then returns the picked answer's tier and full points. `GET /api/daily/results?day=&picks=` gives the results of the picks sent. Nothing about a visitor is stored on the server: `storage.ts` keeps picks, history and streak in the browser, and in memory when storage is blocked or full.
 
 ### Search and analytics
 

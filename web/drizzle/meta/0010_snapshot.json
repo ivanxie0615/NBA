@@ -1,0 +1,2219 @@
+{
+  "id": "f37a3267-22da-405c-959e-e03be50681d1",
+  "prevId": "b41f2511-efaf-407b-a9ff-cf8e377e287f",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.daily_options": {
+      "name": "daily_options",
+      "schema": "",
+      "columns": {
+        "game_day": {
+          "name": "game_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "q": {
+          "name": "q",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer_id": {
+          "name": "answer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chance": {
+          "name": "chance",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tier": {
+          "name": "tier",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_points": {
+          "name": "full_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ruled_out_at": {
+          "name": "ruled_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place": {
+          "name": "place",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "daily_options_game_id_games_game_id_fk": {
+          "name": "daily_options_game_id_games_game_id_fk",
+          "tableFrom": "daily_options",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "daily_options_team_id_teams_team_id_fk": {
+          "name": "daily_options_team_id_teams_team_id_fk",
+          "tableFrom": "daily_options",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "daily_options_game_day_q_daily_questions_game_day_q_fk": {
+          "name": "daily_options_game_day_q_daily_questions_game_day_q_fk",
+          "tableFrom": "daily_options",
+          "tableTo": "daily_questions",
+          "columnsFrom": [
+            "game_day",
+            "q"
+          ],
+          "columnsTo": [
+            "game_day",
+            "q"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "daily_options_game_day_q_answer_id_pk": {
+          "name": "daily_options_game_day_q_answer_id_pk",
+          "columns": [
+            "game_day",
+            "q",
+            "answer_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "daily_options_chance_check": {
+          "name": "daily_options_chance_check",
+          "value": "\"daily_options\".\"chance\" between 0 and 1"
+        },
+        "daily_options_tier_check": {
+          "name": "daily_options_tier_check",
+          "value": "\"daily_options\".\"tier\" between 0 and 3"
+        },
+        "daily_options_result_check": {
+          "name": "daily_options_result_check",
+          "value": "\"daily_options\".\"result\" in ('scored', 'void')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.daily_questions": {
+      "name": "daily_questions",
+      "schema": "",
+      "columns": {
+        "game_day": {
+          "name": "game_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "q": {
+          "name": "q",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stat": {
+          "name": "stat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "game_ids": {
+          "name": "game_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lock_at": {
+          "name": "lock_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "daily_questions_game_day_daily_sets_game_day_fk": {
+          "name": "daily_questions_game_day_daily_sets_game_day_fk",
+          "tableFrom": "daily_questions",
+          "tableTo": "daily_sets",
+          "columnsFrom": [
+            "game_day"
+          ],
+          "columnsTo": [
+            "game_day"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "daily_questions_game_day_q_pk": {
+          "name": "daily_questions_game_day_q_pk",
+          "columns": [
+            "game_day",
+            "q"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "daily_questions_kind_check": {
+          "name": "daily_questions_kind_check",
+          "value": "\"daily_questions\".\"kind\" in ('winner', 'most', 'fewest')"
+        },
+        "daily_questions_stat_check": {
+          "name": "daily_questions_stat_check",
+          "value": "(\"daily_questions\".\"kind\" = 'winner') = (\"daily_questions\".\"stat\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.daily_sets": {
+      "name": "daily_sets",
+      "schema": "",
+      "columns": {
+        "game_day": {
+          "name": "game_day",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules": {
+          "name": "rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "models": {
+          "name": "models",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "final_at": {
+          "name": "final_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.game_predictions": {
+      "name": "game_predictions",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_win_prob": {
+          "name": "home_win_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "factors": {
+          "name": "factors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_pregame": {
+          "name": "is_pregame",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        },
+        "elo_home_win_prob": {
+          "name": "elo_home_win_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "game_predictions_game_id_games_game_id_fk": {
+          "name": "game_predictions_game_id_games_game_id_fk",
+          "tableFrom": "game_predictions",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "game_predictions_model_version_model_versions_model_version_fk": {
+          "name": "game_predictions_model_version_model_versions_model_version_fk",
+          "tableFrom": "game_predictions",
+          "tableTo": "model_versions",
+          "columnsFrom": [
+            "model_version"
+          ],
+          "columnsTo": [
+            "model_version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "game_predictions_game_id_model_version_pk": {
+          "name": "game_predictions_game_id_model_version_pk",
+          "columns": [
+            "game_id",
+            "model_version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "game_predictions_prob_check": {
+          "name": "game_predictions_prob_check",
+          "value": "\"game_predictions\".\"home_win_prob\" between 0 and 1"
+        },
+        "game_predictions_source_check": {
+          "name": "game_predictions_source_check",
+          "value": "\"game_predictions\".\"source\" in ('live', 'backfill')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.games": {
+      "name": "games",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_type": {
+          "name": "season_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'regular'"
+        },
+        "game_date": {
+          "name": "game_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipoff_utc": {
+          "name": "tipoff_utc",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_team_id": {
+          "name": "home_team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_team_id": {
+          "name": "away_team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_score": {
+          "name": "home_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_score": {
+          "name": "away_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_neutral": {
+          "name": "is_neutral",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "game_label": {
+          "name": "game_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_game_number": {
+          "name": "series_game_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "if_necessary": {
+          "name": "if_necessary",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "games_game_date_idx": {
+          "name": "games_game_date_idx",
+          "columns": [
+            {
+              "expression": "game_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "games_home_team_id_teams_team_id_fk": {
+          "name": "games_home_team_id_teams_team_id_fk",
+          "tableFrom": "games",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "home_team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "games_away_team_id_teams_team_id_fk": {
+          "name": "games_away_team_id_teams_team_id_fk",
+          "tableFrom": "games",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "away_team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "games_status_check": {
+          "name": "games_status_check",
+          "value": "\"games\".\"status\" in ('scheduled', 'live', 'final', 'postponed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.live_player_lines": {
+      "name": "live_player_lines",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clock": {
+          "name": "clock",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_final": {
+          "name": "is_final",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "players": {
+          "name": "players",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "live_player_lines_game_id_games_game_id_fk": {
+          "name": "live_player_lines_game_id_games_game_id_fk",
+          "tableFrom": "live_player_lines",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_player_lines_model_version_model_versions_model_version_fk": {
+          "name": "live_player_lines_model_version_model_versions_model_version_fk",
+          "tableFrom": "live_player_lines",
+          "tableTo": "model_versions",
+          "columnsFrom": [
+            "model_version"
+          ],
+          "columnsTo": [
+            "model_version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.model_versions": {
+      "name": "model_versions",
+      "schema": "",
+      "columns": {
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trained_at": {
+          "name": "trained_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "train_window": {
+          "name": "train_window",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metrics": {
+          "name": "metrics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mlflow_run_id": {
+          "name": "mlflow_run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pipeline_state": {
+      "name": "pipeline_state",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meta": {
+          "name": "meta",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.player_game_stats": {
+      "name": "player_game_stats",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_date": {
+          "name": "game_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_name": {
+          "name": "player_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pts": {
+          "name": "pts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fgm": {
+          "name": "fgm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fga": {
+          "name": "fga",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fg3m": {
+          "name": "fg3m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fg3a": {
+          "name": "fg3a",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ftm": {
+          "name": "ftm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fta": {
+          "name": "fta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "oreb": {
+          "name": "oreb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dreb": {
+          "name": "dreb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ast": {
+          "name": "ast",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stl": {
+          "name": "stl",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blk": {
+          "name": "blk",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tov": {
+          "name": "tov",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pf": {
+          "name": "pf",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "player_game_stats_player_date_idx": {
+          "name": "player_game_stats_player_date_idx",
+          "columns": [
+            {
+              "expression": "player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "player_game_stats_game_id_games_game_id_fk": {
+          "name": "player_game_stats_game_id_games_game_id_fk",
+          "tableFrom": "player_game_stats",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "player_game_stats_team_id_teams_team_id_fk": {
+          "name": "player_game_stats_team_id_teams_team_id_fk",
+          "tableFrom": "player_game_stats",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "player_game_stats_game_id_player_id_pk": {
+          "name": "player_game_stats_game_id_player_id_pk",
+          "columns": [
+            "game_id",
+            "player_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.player_projections": {
+      "name": "player_projections",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "player_name": {
+          "name": "player_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jersey_number": {
+          "name": "jersey_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proj_minutes": {
+          "name": "proj_minutes",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts": {
+          "name": "pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb": {
+          "name": "reb",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast": {
+          "name": "ast",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts_lo": {
+          "name": "pts_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts_hi": {
+          "name": "pts_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb_lo": {
+          "name": "reb_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb_hi": {
+          "name": "reb_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast_lo": {
+          "name": "ast_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast_hi": {
+          "name": "ast_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        },
+        "actual_minutes": {
+          "name": "actual_minutes",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_pts": {
+          "name": "actual_pts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_reb": {
+          "name": "actual_reb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_ast": {
+          "name": "actual_ast",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "injury_status": {
+          "name": "injury_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "player_projections_game_id_games_game_id_fk": {
+          "name": "player_projections_game_id_games_game_id_fk",
+          "tableFrom": "player_projections",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "player_projections_team_id_teams_team_id_fk": {
+          "name": "player_projections_team_id_teams_team_id_fk",
+          "tableFrom": "player_projections",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "player_projections_model_version_model_versions_model_version_fk": {
+          "name": "player_projections_model_version_model_versions_model_version_fk",
+          "tableFrom": "player_projections",
+          "tableTo": "model_versions",
+          "columnsFrom": [
+            "model_version"
+          ],
+          "columnsTo": [
+            "model_version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "player_projections_game_id_player_id_model_version_pk": {
+          "name": "player_projections_game_id_player_id_model_version_pk",
+          "columns": [
+            "game_id",
+            "player_id",
+            "model_version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "player_projections_source_check": {
+          "name": "player_projections_source_check",
+          "value": "\"player_projections\".\"source\" in ('live', 'backfill')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.score_predictions": {
+      "name": "score_predictions",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margin": {
+          "name": "margin",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total": {
+          "name": "total",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_pts": {
+          "name": "home_pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "away_pts": {
+          "name": "away_pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margin_lo": {
+          "name": "margin_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "margin_hi": {
+          "name": "margin_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_lo": {
+          "name": "total_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_hi": {
+          "name": "total_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elo_margin": {
+          "name": "elo_margin",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_total": {
+          "name": "level_total",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_pregame": {
+          "name": "is_pregame",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "score_predictions_game_id_games_game_id_fk": {
+          "name": "score_predictions_game_id_games_game_id_fk",
+          "tableFrom": "score_predictions",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "score_predictions_model_version_model_versions_model_version_fk": {
+          "name": "score_predictions_model_version_model_versions_model_version_fk",
+          "tableFrom": "score_predictions",
+          "tableTo": "model_versions",
+          "columnsFrom": [
+            "model_version"
+          ],
+          "columnsTo": [
+            "model_version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "score_predictions_game_id_model_version_pk": {
+          "name": "score_predictions_game_id_model_version_pk",
+          "columns": [
+            "game_id",
+            "model_version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "score_predictions_source_check": {
+          "name": "score_predictions_source_check",
+          "value": "\"score_predictions\".\"source\" in ('live', 'backfill')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.season_odds": {
+      "name": "season_odds",
+      "schema": "",
+      "columns": {
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of": {
+          "name": "as_of",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wins_now": {
+          "name": "wins_now",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "losses_now": {
+          "name": "losses_now",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wins_mean": {
+          "name": "wins_mean",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "losses_mean": {
+          "name": "losses_mean",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wins_p10": {
+          "name": "wins_p10",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wins_p90": {
+          "name": "wins_p90",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seed_probs": {
+          "name": "seed_probs",
+          "type": "real[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "top6_prob": {
+          "name": "top6_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "playin_prob": {
+          "name": "playin_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "playoff_prob": {
+          "name": "playoff_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round2_prob": {
+          "name": "round2_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conf_finals_prob": {
+          "name": "conf_finals_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finals_prob": {
+          "name": "finals_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title_prob": {
+          "name": "title_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "name": "rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "n_sims": {
+          "name": "n_sims",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "season_odds_team_id_teams_team_id_fk": {
+          "name": "season_odds_team_id_teams_team_id_fk",
+          "tableFrom": "season_odds",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "season_odds_season_as_of_team_id_pk": {
+          "name": "season_odds_season_as_of_team_id_pk",
+          "columns": [
+            "season",
+            "as_of",
+            "team_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "season_odds_title_check": {
+          "name": "season_odds_title_check",
+          "value": "\"season_odds\".\"title_prob\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.team_game_stats": {
+      "name": "team_game_stats",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opp_team_id": {
+          "name": "opp_team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season": {
+          "name": "season",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_date": {
+          "name": "game_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_home": {
+          "name": "is_home",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pts": {
+          "name": "pts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fgm": {
+          "name": "fgm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fga": {
+          "name": "fga",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fg3m": {
+          "name": "fg3m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fg3a": {
+          "name": "fg3a",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ftm": {
+          "name": "ftm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fta": {
+          "name": "fta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "oreb": {
+          "name": "oreb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dreb": {
+          "name": "dreb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ast": {
+          "name": "ast",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stl": {
+          "name": "stl",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blk": {
+          "name": "blk",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tov": {
+          "name": "tov",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pf": {
+          "name": "pf",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opp_pts": {
+          "name": "opp_pts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poss": {
+          "name": "poss",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "team_game_stats_season_date_idx": {
+          "name": "team_game_stats_season_date_idx",
+          "columns": [
+            {
+              "expression": "season",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "team_game_stats_game_id_games_game_id_fk": {
+          "name": "team_game_stats_game_id_games_game_id_fk",
+          "tableFrom": "team_game_stats",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_game_stats_team_id_teams_team_id_fk": {
+          "name": "team_game_stats_team_id_teams_team_id_fk",
+          "tableFrom": "team_game_stats",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_game_stats_opp_team_id_teams_team_id_fk": {
+          "name": "team_game_stats_opp_team_id_teams_team_id_fk",
+          "tableFrom": "team_game_stats",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "opp_team_id"
+          ],
+          "columnsTo": [
+            "team_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "team_game_stats_game_id_team_id_pk": {
+          "name": "team_game_stats_game_id_team_id_pk",
+          "columns": [
+            "game_id",
+            "team_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.teams": {
+      "name": "teams",
+      "schema": "",
+      "columns": {
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "abbr": {
+          "name": "abbr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conference": {
+          "name": "conference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "division": {
+          "name": "division",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "teams_abbr_unique": {
+          "name": "teams_abbr_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "abbr"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.win_probability": {
+      "name": "win_probability",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clock": {
+          "name": "clock",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_score": {
+          "name": "home_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "away_score": {
+          "name": "away_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_win_prob": {
+          "name": "home_win_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pregame_prob": {
+          "name": "pregame_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_final": {
+          "name": "is_final",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "points": {
+          "name": "points",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "win_probability_game_id_games_game_id_fk": {
+          "name": "win_probability_game_id_games_game_id_fk",
+          "tableFrom": "win_probability",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "game_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "win_probability_model_version_model_versions_model_version_fk": {
+          "name": "win_probability_model_version_model_versions_model_version_fk",
+          "tableFrom": "win_probability",
+          "tableTo": "model_versions",
+          "columnsFrom": [
+            "model_version"
+          ],
+          "columnsTo": [
+            "model_version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "win_probability_source_check": {
+          "name": "win_probability_source_check",
+          "value": "\"win_probability\".\"source\" in ('live', 'backfill')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {
+    "public.current_game_predictions": {
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_win_prob": {
+          "name": "home_win_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factors": {
+          "name": "factors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_pregame": {
+          "name": "is_pregame",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elo_home_win_prob": {
+          "name": "elo_home_win_prob",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "select distinct on (game_id) * from game_predictions where is_pregame order by game_id, (source = 'live') desc, generated_at desc",
+      "name": "current_game_predictions",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.current_player_projections": {
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "player_name": {
+          "name": "player_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "jersey_number": {
+          "name": "jersey_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proj_minutes": {
+          "name": "proj_minutes",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts": {
+          "name": "pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb": {
+          "name": "reb",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast": {
+          "name": "ast",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts_lo": {
+          "name": "pts_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pts_hi": {
+          "name": "pts_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb_lo": {
+          "name": "reb_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reb_hi": {
+          "name": "reb_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast_lo": {
+          "name": "ast_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ast_hi": {
+          "name": "ast_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_minutes": {
+          "name": "actual_minutes",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_pts": {
+          "name": "actual_pts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_reb": {
+          "name": "actual_reb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_ast": {
+          "name": "actual_ast",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "injury_status": {
+          "name": "injury_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "select p.* from player_projections p join (select distinct on (game_id) game_id, model_version from player_projections order by game_id, (source = 'live') desc, generated_at desc) pick using (game_id, model_version)",
+      "name": "current_player_projections",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.current_score_predictions": {
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_version": {
+          "name": "model_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "margin": {
+          "name": "margin",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total": {
+          "name": "total",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_pts": {
+          "name": "home_pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_pts": {
+          "name": "away_pts",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "margin_lo": {
+          "name": "margin_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "margin_hi": {
+          "name": "margin_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_lo": {
+          "name": "total_lo",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_hi": {
+          "name": "total_hi",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elo_margin": {
+          "name": "elo_margin",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_total": {
+          "name": "level_total",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "features_hash": {
+          "name": "features_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_pregame": {
+          "name": "is_pregame",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "select distinct on (game_id) * from score_predictions where is_pregame order by game_id, (source = 'live') desc, generated_at desc",
+      "name": "current_score_predictions",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    }
+  },
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

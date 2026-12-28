@@ -71,6 +71,13 @@
       "when": 1797383926572,
       "tag": "0009_live_player_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798495486860,
+      "tag": "0010_daily_game",
+      "breakpoints": true
     }
   ]
 }

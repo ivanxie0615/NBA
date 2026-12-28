@@ -612,7 +612,7 @@ Seven questions per game day, the same for everyone. A pick locks, then shows ho
 - [x] Replay 2021-22..2024-25, each season predicted by models fit on earlier seasons. Thresholds and points chosen on 2021-22..2023-24, then checked on 2024-25. The replay code can't load 2025-26
 - [x] Four strategies (favorite, longest shot, random, best expected score): average scores, how often each tier appears, predicted chances against reality
 - [x] Report with 3 sample days: `ml/reports/daily_game.md` (`tipoff game-replay`)
-- [ ] **The user's OK** on the scores and the open rules
+- [x] **The user's OK** on the scores and the open rules (2026-12-28: winners Common from 45%, points unchanged)
 
 Notes:
 - Starting scores pass over a whole day (2021-22..2023-24: favorite 121, longest shot 38, best expected 144 points), but not on winner questions, where the favorite is as good as perfect play (32.0 of 32.4). Suggested: winners Common from 45%. Checked on 2024-25: favorite 123, longest shot 44, best expected 149.
@@ -621,11 +621,17 @@ Notes:
 - Regular season only: the playoffs, where 1 and 2 game days are common, use other projections and aren't tested yet.
 
 ### Step 2: data
-- [ ] Tables in `web/lib/db/schema.ts` with a migration (dev only); the pipeline writes each day's set once and never changes its questions or tiers
-- [ ] Sets for a future game day, kept apart from the graded predictions
-- [ ] Locks, re-picks, voids, postponed games; settled the same night, by the next morning at the latest
-- [ ] Server routes for picks and results; the page never receives unrevealed tiers or odds
-- [ ] Picks, history and streak in the browser, with blocked or cleared storage handled
+- [x] Tables in `web/lib/db/schema.ts` with a migration (dev only); the pipeline writes each day's set once and never changes its questions or tiers
+- [x] Sets for a future game day, kept apart from the graded predictions
+- [x] Locks, re-picks, voids, postponed games; settled the same night, by the next morning at the latest
+- [x] Server routes for picks and results; the page never receives unrevealed tiers or odds
+- [x] Picks, history and streak in the browser, with blocked or cleared storage handled
+
+Notes:
+- Built and tested on local Postgres: the Neon dev branch is over its quota, so migration `0010_daily_game` hasn't run on Neon dev (or prod) yet.
+- The game code does nothing where its tables don't exist, so it can be merged before the prod migration runs.
+- End to end on 2026-12-28: a real set published once, a future day's set (nothing added to the graded predictions or their files), and Dec 27 settled from real box scores (398 answers, all equal to a separate calculation).
+- Without accounts, someone calling the pick route by hand can look up tiers before settling on an answer. The page itself never receives them.
 
 ### Step 3: design
 - [ ] The user picks one of 5 names (kept in one constant)

@@ -9,6 +9,7 @@ import {
   check,
   customType,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -423,6 +424,87 @@ export const seasonOdds = pgTable(
   (t) => [
     primaryKey({ columns: [t.season, t.asOf, t.teamId] }),
     check("season_odds_title_check", sql`${t.titleProb} between 0 and 1`),
+  ],
+);
+
+/**
+ * The daily game (Phase 27): one set of seven questions per game day, the same for everyone.
+ * Written once by the pipeline (ml/src/tipoff/daily_game/store.py). After that only an answer's
+ * `ruled_out_at` and the result columns change: never a question, a chance or a tier. Kept apart
+ * from game_predictions, so a set made for a future day never reaches /performance.
+ */
+export const dailySets = pgTable("daily_sets", {
+  gameDay: date("game_day").primaryKey(), // ET schedule date
+  season: text("season").notNull(),
+  /** The scoring in force: {most, fewest, winner} -> {cuts, points}. */
+  rules: jsonb("rules").notNull(),
+  /** Where the chances came from: {game, player, spread}. */
+  models: jsonb("models").notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Every question has a result. */
+  settledAt: timestamp("settled_at", { withTimezone: true }),
+  /** Checked again the next morning for box-score corrections; never changes after this. */
+  finalAt: timestamp("final_at", { withTimezone: true }),
+});
+
+export const DAILY_KINDS = ["winner", "most", "fewest"] as const;
+export const DAILY_STATS = ["pts", "reb", "ast", "blk", "stl", "fg3m"] as const;
+
+export const dailyQuestions = pgTable(
+  "daily_questions",
+  {
+    gameDay: date("game_day")
+      .notNull()
+      .references(() => dailySets.gameDay),
+    q: integer("q").notNull(), // 0..6, the order they're asked in
+    kind: text("kind", { enum: DAILY_KINDS }).notNull(),
+    stat: text("stat", { enum: DAILY_STATS }), // null for winner
+    gameIds: text("game_ids").array().notNull(),
+    /** Tip-off of its earliest game when published. The live lock follows `games.tipoff_utc`. */
+    lockAt: timestamp("lock_at", { withTimezone: true }).notNull(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameDay, t.q] }),
+    check("daily_questions_kind_check", sql`${t.kind} in ('winner', 'most', 'fewest')`),
+    check("daily_questions_stat_check", sql`(${t.kind} = 'winner') = (${t.stat} is null)`),
+  ],
+);
+
+export const dailyOptions = pgTable(
+  "daily_options",
+  {
+    gameDay: date("game_day").notNull(),
+    q: integer("q").notNull(),
+    answerId: integer("answer_id").notNull(), // player id, or team id for winner
+    gameId: text("game_id")
+      .notNull()
+      .references(() => games.gameId),
+    teamId: integer("team_id")
+      .notNull()
+      .references(() => teams.teamId),
+    name: text("name").notNull(),
+    /** Secret until a pick locks: the page must never be sent these three for an unpicked answer. */
+    chance: real("chance").notNull(), // of finishing first, if he plays
+    tier: integer("tier").notNull(), // 0 Common, 1 Uncommon, 2 Rare, 3 Legendary
+    fullPoints: integer("full_points").notNull(),
+    /** Listed Out before the question locked: he can't be picked, and his pickers pick again. */
+    ruledOutAt: timestamp("ruled_out_at", { withTimezone: true }),
+    /** scored | void (sat out, or his game was postponed); null until settled. */
+    result: text("result", { enum: ["scored", "void"] }),
+    value: integer("value"), // his stat, or 1/0 for winner
+    place: integer("place"), // null: no place
+    points: integer("points"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameDay, t.q, t.answerId] }),
+    foreignKey({
+      columns: [t.gameDay, t.q],
+      foreignColumns: [dailyQuestions.gameDay, dailyQuestions.q],
+    }),
+    check("daily_options_chance_check", sql`${t.chance} between 0 and 1`),
+    check("daily_options_tier_check", sql`${t.tier} between 0 and 3`),
+    check("daily_options_result_check", sql`${t.result} in ('scored', 'void')`),
   ],
 );
 
