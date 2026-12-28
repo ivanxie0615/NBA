@@ -598,8 +598,39 @@ Notes:
 - Neon's quota ran out (HTTP 402) around 2026-12-27, which took down the live site's data and every scheduled job. Checks here ran on a local Postgres.
 
 ## Phase 27: The 2D daily game
-- [ ] Decide the game's rules and flow (PRD section 3) and its look (DESIGN section 2)
-- [ ] Build it at `/`, replacing the temporary list
+Seven questions per game day, the same for everyone. A pick locks, then shows how rare it was (Common, Uncommon, Rare, Legendary); points come only from what happens in the games. No accounts, timer, money or betting language. Branch `2d-game`, dev database only; no merge, prod migration or prod data change without the user.
+
+**Proposed rules (waiting for the user's OK):**
+- A player's tier comes from his chance of finishing first **if he plays**; everyone else's chance of sitting out is simulated. A pick on a player who sits is void, so a tier that counted his own absence would hand out extra points for picking injured stars.
+- Eligible players: each team's top 8 by projected minutes, minus players listed Out or Doubtful. A place needs at least 1 of the stat. Ties share the better place, and the next place skips (1, 1, 3).
+- The maximum score is the full value of the player's own picks, without voided ones.
+- One game on the day: 1 winner, points, rebounds, assists, blocks, steals or threes, and the shortlist.
+
+### Step 1: test the scoring, then stop
+- [ ] Chances from earlier data only: winners from the game model, points/rebounds/assists simulated from projections and 80% ranges, blocks/steals/threes from recent per-minute rates and projected minutes, against a simple baseline
+- [ ] Question picker: 7 per day, 1 to 3 games per "most" question, days with 1 or 2 games, few early locks
+- [ ] Replay 2021-22..2024-25, each season predicted by models fit on earlier seasons. Thresholds and points chosen on 2021-22..2023-24, then checked on 2024-25. The replay code can't load 2025-26
+- [ ] Four strategies (favorite, longest shot, random, best expected score): average scores, how often each tier appears, predicted chances against reality
+- [ ] Report in `ml/reports/`, 3 sample days; **the user's OK**
+
+### Step 2: data
+- [ ] Tables in `web/lib/db/schema.ts` with a migration (dev only); the pipeline writes each day's set once and never changes its questions or tiers
+- [ ] Sets for a future game day, kept apart from the graded predictions
+- [ ] Locks, re-picks, voids, postponed games; settled the same night, by the next morning at the latest
+- [ ] Server routes for picks and results; the page never receives unrevealed tiers or odds
+- [ ] Picks, history and streak in the browser, with blocked or cleared storage handled
+
+### Step 3: design
+- [ ] The user picks one of 5 names (kept in one constant)
+- [ ] Shot-chart game at `/`: intro, 7 questions, waiting, final score, returning visitors, spoiler-free share
+- [ ] Keyboard, screen reader, no meaning by color alone, reduced motion
+- [ ] Nav: the game first, the rest under "The model"; today's games list moves to its own page there
+
+### Step 4: check
+- [ ] Tests: scoring, ties, voids, locks, time zones, days with no games, storage failures; a browser test that plays 7 questions, reloads and sees settled results
+- [ ] Tracking: game started, question answered, game finished, result shared
+- [ ] Docs, README, CLAUDE.md
+- [ ] Preview link and launch checklist
 
 ## Later ideas
 - (none yet)
