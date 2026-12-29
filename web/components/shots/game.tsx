@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from "re
 
 import { points, TIER_FROM } from "@/lib/daily/copy";
 import { feet } from "@/lib/daily/court";
+import { pollMs } from "@/lib/daily/life";
 import { type DayResults, type PickError, type PublicAnswer, type PublicQuestion, type Reveal, TIERS } from "@/lib/daily/rules";
 import type { SavedDay, SavedPick } from "@/lib/daily/storage";
 import { events } from "@/lib/daily/track";
@@ -16,7 +17,6 @@ import { DayView, shotsOf } from "./day-view";
 import { Question } from "./question";
 import type { Daily, TeamMap } from "./types";
 
-const POLL_MS = 60_000;
 const TICK_MS = 10_000;
 
 const SHOT_ERROR: Record<PickError | "network", string> = {
@@ -60,12 +60,14 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const asked = useRef(0);
 
   const set = daily.state === "ready" ? daily.set : null;
   const saved = (set && store?.day(set.day)) || null;
 
   /** Fresh questions and lock states, and results for every day that isn't final yet. */
   const refresh = useCallback(async () => {
+    asked.current = Date.now();
     const [next] = await Promise.all([
       getJson<Daily>("/api/daily"),
       ...updateStore((s) => s.unsettled())
@@ -82,17 +84,24 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
 
   useEffect(() => {
     const first = setTimeout(refresh, 0);
-    const poll = setInterval(() => document.visibilityState === "visible" && refresh(), POLL_MS);
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
-    const back = () => document.visibilityState === "visible" && refresh();
-    document.addEventListener("visibilitychange", back);
     return () => {
       clearTimeout(first);
-      clearInterval(poll);
       clearInterval(tick);
-      document.removeEventListener("visibilitychange", back);
     };
   }, [refresh]);
+
+  // Ask again only when there can be news, and only while the page is looked at.
+  const every = pollMs(set, saved, now);
+  useEffect(() => {
+    const check = () => document.visibilityState === "visible" && asked.current > 0 && Date.now() - asked.current >= every && refresh();
+    const poll = setInterval(check, TICK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [every, refresh]);
 
   const open = set ? openQuestions(set.questions, saved, now, again) : [];
   // Questions that locked unanswered don't stop the day from counting as finished.

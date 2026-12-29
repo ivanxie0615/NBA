@@ -1072,9 +1072,16 @@ def late_news(
             typer.echo(f"players: projections failed ({type(e).__name__}: {e})", err=True)
         return dict(zip(preds["game_id"], preds["home_win_prob"].astype(float), strict=True))
 
+    marked = None
+
     def report(now: datetime):
+        nonlocal marked
         rows, injuries = job.current_report(STAGED_DIR, day, now, store)
-        _mark_ruled_out(engine, day, rows, now)
+        # Only when the report changed, or once an hour, so quiet looks let the database sleep.
+        this = (now.hour, frozenset(zip(rows["player_name"].astype(str), rows["status"].astype(str),
+                                        strict=True)))  # fmt: skip
+        if this != marked and _mark_ruled_out(engine, day, rows, now):
+            marked = this
         return rows, injuries
 
     out = os.environ.get("GITHUB_OUTPUT")
@@ -1563,15 +1570,18 @@ def _publish_game(engine, source: ModelSource) -> None:
         typer.echo(f"game: failed ({type(e).__name__}: {e}); predictions are unaffected", err=True)
 
 
-def _mark_ruled_out(engine, day: date, rows, now) -> None:
+def _mark_ruled_out(engine, day: date, rows, now) -> bool:
+    """False if the database couldn't be reached."""
     from tipoff.daily_game.store import mark_ruled_out
 
     try:
         n = mark_ruled_out(engine, day, rows, now)
         if n:
             typer.echo(f"game: {n} answers newly ruled out or back on {day}")
+        return True
     except SQLAlchemyError as e:
         typer.echo(f"game: couldn't mark ruled-out players ({type(e).__name__})", err=True)
+        return False
 
 
 def _mark_from_staged(engine, day: date, snapshot: Snapshot) -> None:

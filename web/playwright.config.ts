@@ -31,6 +31,6 @@ export default defineConfig({
     command: `pnpm exec next start -p ${PORT}`,
     // Static, so it's up before the database is ready.
     url: `http://localhost:${PORT}/robots.txt`,
-    env: { DATABASE_URL: E2E_DATABASE_URL, NEXT_TELEMETRY_DISABLED: "1" },
+    env: { DATABASE_URL: E2E_DATABASE_URL, NEXT_TELEMETRY_DISABLED: "1", DAILY_CACHE_MOST_SECONDS: "2" },
   },
 });

@@ -38,6 +38,11 @@ log = logging.getLogger(__name__)
 
 INTERVAL = timedelta(minutes=5)
 LOOKAHEAD = timedelta(hours=2)
+# The database sleeps after 5 idle minutes, and on Neon's free plan its awake hours are limited.
+# So while the report doesn't change, the games are read again only this often ...
+READ_EVERY = timedelta(minutes=30)
+# ... or at every look this close to a tip-off, when the game-night job keeps it awake anyway.
+READ_NEAR = timedelta(minutes=20)
 
 # game_id -> its (player, status) lines on a report
 Lists = dict[str, frozenset[tuple[str, str]]]
@@ -121,15 +126,29 @@ def watch(
 
     ``upcoming(now)`` is ``upcoming_picks``; ``report(now)`` is ``current_report``;
     ``predict(injuries)`` predicts the day and returns each game's home win chance; ``publish``
-    writes the given games from the latest prediction. A failed poll is logged and tried again."""
+    writes the given games from the latest prediction. A failed poll is logged and tried again.
+    ``upcoming`` is the only database read on a quiet poll, so it's made sparingly (``READ_EVERY``,
+    ``READ_NEAR``), and always before predicting again."""
     run = WatchRun()
     deadline = clock() + budget
     used: Lists = {}  # the lists behind the latest published update
     mine: dict[str, float] = {}  # this job's latest chance for each game it published
+    known: pd.DataFrame | None = None  # the games as last read, and when that was
+    read_at = clock()
+
+    def read(now: datetime, again: bool = False) -> pd.DataFrame:
+        nonlocal known, read_at
+        if known is not None and not again and now - read_at < READ_EVERY:
+            left = known[known["tipoff_utc"] > now]
+            if len(left) and left["tipoff_utc"].min() > now + READ_NEAR:
+                return left
+        known, read_at = upcoming(now), now
+        return known
+
     while True:
         now = clock()
         try:
-            games = upcoming(now)
+            games = read(now)
         except SQLAlchemyError:  # a bad moment for the database
             log.exception("late news: couldn't read today's games; trying again")
             if clock() + interval >= deadline:
@@ -150,6 +169,10 @@ def watch(
             rows, injuries = report(now)
             lists = {g: v for g, v in game_lists(rows).items() if g in set(due["game_id"])}
             changed = {g for g, v in lists.items() if used.get(g) != v}
+            if changed and read_at != now:
+                games = read(now, again=True)
+                due = games[games["tipoff_utc"] <= now + lookahead]
+                changed &= set(due["game_id"])
             stored = dict(zip(due["game_id"], due["home_win_prob"], strict=True))
             undone = {g for g, p in stored.items() if g in mine and abs(p - mine[g]) > 1e-6}
             probs = predict(injuries) if changed else mine
@@ -160,6 +183,8 @@ def watch(
                     news = _news(used.get(g), lists.get(g, frozenset()))
                     log.warning("%s: P(home) %.3f -> %.3f (%s)", g, stored[g], probs[g], news)
                 mine |= {g: probs[g] for g in todo}
+                known = known.assign(home_win_prob=known["game_id"].map(mine)
+                                     .fillna(known["home_win_prob"]))  # fmt: skip
                 run.updates += 1
                 run.games |= todo
             used |= {g: lists[g] for g in changed}

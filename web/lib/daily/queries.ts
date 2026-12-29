@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 
 import type { Db } from "@/lib/db/client";
 
+import { dailyLife, daySeconds, setSeconds } from "./life";
 import type { StoredAnswer, StoredGame, StoredQuestion, StoredSet, Tier } from "./rules";
 
 function rows<T>(result: unknown): T[] {
@@ -93,21 +94,22 @@ export async function fetchStoredSet(db: Db, day: string): Promise<StoredSet | n
   };
 }
 
-// Shared by every visitor, so a busy day costs the database one read per 15 seconds. Lock times are
-// in the cached set and compared with the clock on each request, so a lock is never late.
-// After 30 quiet seconds the next visitor waits for a fresh read instead of getting the old copy.
-const CACHE = { stale: 30, revalidate: 15, expire: 30 };
+// Shared by every visitor and server instance, for as long as nothing can have happened (life.ts).
+// Lock times are in the cached set and compared with the clock on each request, so a lock is never
+// late.
 
 export async function getStoredSet(day: string): Promise<StoredSet | null> {
-  "use cache";
-  cacheLife(CACHE);
+  "use cache: remote";
   const { getDb } = await import("@/lib/db/client");
-  return fetchStoredSet(getDb(), day);
+  const set = await fetchStoredSet(getDb(), day);
+  cacheLife(dailyLife(set ? setSeconds(set, Date.now()) : 600));
+  return set;
 }
 
 export async function getDailyDay(today: string): Promise<DailyDay> {
-  "use cache";
-  cacheLife(CACHE);
+  "use cache: remote";
   const { getDb } = await import("@/lib/db/client");
-  return fetchDailyDay(getDb(), today, new Date());
+  const day = await fetchDailyDay(getDb(), today, new Date());
+  cacheLife(dailyLife(daySeconds(day)));
+  return day;
 }

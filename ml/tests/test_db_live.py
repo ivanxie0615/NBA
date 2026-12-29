@@ -168,3 +168,22 @@ def test_backfill_never_replaces_a_live_row(engine):  # noqa: F811
     with engine.connect() as conn:
         src, pre = conn.execute(text("select source, pregame_prob from win_probability")).one()
     assert (src, pre) == ("live", 0.6)
+
+
+def test_the_daily_game_settles_when_a_game_ends_not_on_every_update(engine):  # noqa: F811
+    tip = NOW - timedelta(minutes=30)
+    _published(engine, ["0022600101", "0022600102"])
+    on, over = ("0022600102", 2, tip, 0, 0), ("0022600101", 3, tip, 9, 8)
+    boards = iter([_board([("0022600101", 2, tip, 4, 2), on])] + [_board([over, on])] * 9)
+    clock, calls = Clock(), []
+
+    def fetch(url):
+        if url == SCOREBOARD_URL:
+            return next(boards)
+        return _pbp(url.rsplit("_", 1)[1][:10], [(2, 0), (9, 8)])
+
+    run = run_live(engine, Margin(), fetch=fetch, clock=clock, sleep=clock.sleep,
+                   budget=timedelta(seconds=300),
+                   settle=lambda: calls.append((clock() - NOW).total_seconds()))  # fmt: skip
+    assert run.loops == 10
+    assert calls == [30, 180]  # once at the end of the game, then 6 updates into the run

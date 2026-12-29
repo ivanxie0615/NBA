@@ -179,3 +179,24 @@ def test_the_current_report_carries_the_late_odds_for_today_only(monkeypatch, tm
 def test_never_touches_stats_nba():
     src = inspect.getsource(late_news)
     assert "nba_stats" not in src and "stats.nba.com" not in src.replace("never stats.nba.com", "")
+
+
+def test_quiet_looks_leave_the_database_alone_so_it_can_sleep():
+    night = Night({EARLY: timedelta(hours=2)},
+                  [(timedelta(0), _rows(EARLY, ("X", "Questionable"))),
+                   (timedelta(minutes=47), _rows(EARLY, ("X", "Out")))])  # fmt: skip
+    reads: list[timedelta] = []
+    inner = night.upcoming
+
+    def upcoming(now):
+        reads.append(now - START)
+        return inner(now)
+
+    night.upcoming = upcoming
+    run = night.run()
+    assert run.polls >= 23 and run.updates == 2
+    # The start, every 30 minutes, and before predicting with the new report: not 20 times.
+    early = [r for r in reads if r < timedelta(minutes=100)]
+    assert len(early) <= 5 and timedelta(minutes=50) in reads
+    # Close to tip-off the game-night job is on, and every look checks the picks again.
+    assert sum(r >= timedelta(minutes=100) for r in reads) >= 4

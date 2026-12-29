@@ -37,7 +37,7 @@ async function answer(page: Page, name: string, tier: string) {
   await expect(page.getByRole("heading", { name: tier, exact: true })).toBeVisible();
 }
 
-/** The server keeps a day's set for up to 30 seconds, so changes take a moment to show. */
+/** The server reuses the day's set for a moment (DAILY_CACHE_MOST_SECONDS), so changes take one to show. */
 const served = (page: Page, seen: (body: string) => boolean) =>
   expect.poll(async () => seen(await (await page.request.get("/api/daily")).text()), { timeout: 45_000, intervals: [1000] }).toBe(true);
 
