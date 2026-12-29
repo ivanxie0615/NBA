@@ -45,7 +45,7 @@ jobs:
       - run: uv run pytest
 
   web:
-    name: web (lint, typecheck, test, build)
+    name: web (lint, typecheck, test, build, browser test)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -80,3 +80,5 @@ jobs:
       - run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      # Plays the daily game in the runner's own Google Chrome, on the build above.
+      - run: pnpm test:e2e

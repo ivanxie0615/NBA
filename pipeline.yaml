@@ -24,3 +24,7 @@ stages:
     run: "pnpm build"
     workdir: "web"
     timeout: "5m"
+  - name: "web: browser test" # needs the build above and Google Chrome; skips without the test Postgres
+    run: "pnpm test:e2e"
+    workdir: "web"
+    timeout: "5m"

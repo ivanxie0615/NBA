@@ -9,6 +9,16 @@ describe("dates", () => {
     expect(todayET(new Date("2026-11-15T05:30:00Z"))).toBe("2026-11-15");
   });
 
+  it("moves to the next day at midnight Eastern on both clock-change days", () => {
+    // Clocks go forward on 2027-03-14: midnight is 05:00Z before it and 04:00Z after it.
+    expect(todayET(new Date("2027-03-14T04:59:00Z"))).toBe("2027-03-13");
+    expect(todayET(new Date("2027-03-15T03:59:00Z"))).toBe("2027-03-14");
+    expect(todayET(new Date("2027-03-15T04:00:00Z"))).toBe("2027-03-15");
+    // And back on 2026-11-01.
+    expect(todayET(new Date("2026-11-02T04:59:00Z"))).toBe("2026-11-01");
+    expect(todayET(new Date("2026-11-02T05:00:00Z"))).toBe("2026-11-02");
+  });
+
   it("adds days across month and DST boundaries", () => {
     expect(addDays("2026-10-31", 1)).toBe("2026-11-01");
     expect(addDays("2026-11-01", 1)).toBe("2026-11-02");

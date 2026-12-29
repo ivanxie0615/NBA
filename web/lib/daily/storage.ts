@@ -170,9 +170,13 @@ export class DailyStore {
     return this.days[day];
   }
 
-  finish(day: string): void {
+  /** Mark the day finished; false if it already was (here or in another tab). */
+  finish(day: string): boolean {
+    this.refresh();
     const d = this.days[day];
-    if (d && !d.finished) this.write({ ...d, finished: true });
+    if (!d || d.finished) return false;
+    this.write({ ...d, finished: true });
+    return true;
   }
 
   saveResults(r: DayResults): void {

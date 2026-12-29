@@ -21,7 +21,8 @@ describe("saving", () => {
     const s = fake();
     const a = new DailyStore(s);
     a.savePick(D, "2026-12-27", pick(0));
-    a.finish(D);
+    const other = new DailyStore(s);
+    expect([a.finish(D), a.finish(D), other.finish(D)]).toEqual([true, false, false]);
     const b = new DailyStore(s);
     expect(b.day(D)).toMatchObject({ finished: true, prevDay: "2026-12-27", picks: [{ q: 0, answer: 100 }] });
     expect(b.persistent).toBe(true);
@@ -132,5 +133,28 @@ describe("results", () => {
     expect(st.unsettled()).toEqual([]);
     st.saveResults({ ...r, picks: [] }); // final results stay
     expect(st.day(D)?.results).toHaveLength(3);
+  });
+
+  it("a day of void picks has no score and no maximum", () => {
+    const st = new DailyStore(fake());
+    st.savePick(D, null, pick(0));
+    st.saveResults({ day: D, settled: true, final: true, picks: [{ q: 0, answer: 100, state: "void", tier: 1, full: 50 }] });
+    expect(scoreOf(st.day(D)!)).toEqual({ points: 0, max: 0, settled: 0, waiting: 0, voids: 1 });
+  });
+
+  it("final results stay as they are, and results for a day never played are ignored", () => {
+    const st = new DailyStore(fake());
+    st.savePick(D, null, pick(0));
+    const result = (points: number, final: boolean): DayResults => ({
+      day: D, settled: true, final, picks: [{ q: 0, answer: 100, state: "scored", points, place: 1, value: 30 }],
+    });
+    st.saveResults(result(50, false));
+    expect(st.unsettled()).toHaveLength(1); // a correction can still come
+    st.saveResults(result(25, true));
+    st.saveResults(result(0, true));
+    expect(scoreOf(st.day(D)!).points).toBe(25);
+    expect(st.unsettled()).toEqual([]);
+    st.saveResults({ ...result(50, true), day: "2026-12-01" });
+    expect(st.day("2026-12-01")).toBeNull();
   });
 });

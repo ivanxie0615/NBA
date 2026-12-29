@@ -5,6 +5,7 @@ import { useState } from "react";
 import { dayHeadline, markOf, MARK_WORD, questionTitle, resultLine, resultOf, shareText } from "@/lib/daily/copy";
 import type { PublicSet } from "@/lib/daily/rules";
 import { type SavedDay, scoreOf } from "@/lib/daily/storage";
+import { events } from "@/lib/daily/track";
 import { shortDate } from "@/lib/dates";
 import { GAME_NAME, SITE_URL } from "@/lib/site";
 
@@ -116,6 +117,7 @@ function Share({ day }: { day: SavedDay }) {
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
         await navigator.share({ text });
+        events.shared("sheet");
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
@@ -123,6 +125,7 @@ function Share({ day }: { day: SavedDay }) {
     }
     try {
       await navigator.clipboard.writeText(text);
+      events.shared("copy");
       setNote("Copied. No player names in it.");
     } catch {
       setNote("Copying is blocked here. Select the text below.");

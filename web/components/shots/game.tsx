@@ -6,6 +6,7 @@ import { points, TIER_FROM } from "@/lib/daily/copy";
 import { feet } from "@/lib/daily/court";
 import { type DayResults, type PickError, type PublicAnswer, type PublicQuestion, type Reveal, TIERS } from "@/lib/daily/rules";
 import type { SavedDay, SavedPick } from "@/lib/daily/storage";
+import { events } from "@/lib/daily/track";
 import { updateStore, useDailyStore } from "@/lib/daily/use-store";
 import { shortDate, todayET } from "@/lib/dates";
 import { GAME_NAME } from "@/lib/site";
@@ -97,8 +98,8 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
   // Questions that locked unanswered don't stop the day from counting as finished.
   const done = !!saved?.picks.length && !open.length;
   useEffect(() => {
-    if (set && done && !saved?.finished) updateStore((s) => s.finish(set.day));
-  }, [set, done, saved?.finished]);
+    if (set && done && !saved?.finished && updateStore((s) => s.finish(set.day))) events.finished(saved?.picks.length ?? 0);
+  }, [set, done, saved?.finished, saved?.picks.length]);
 
   /** Move on, and take the keyboard and screen reader along to the new heading. */
   const go = (to: View) => {
@@ -110,6 +111,11 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
       root.current?.querySelector<HTMLElement>("[data-focus]")?.focus({ preventScroll: true });
     });
   };
+
+  function start() {
+    if (!saved) events.started();
+    go("play");
+  }
 
   async function shoot(question: PublicQuestion, answer: PublicAnswer) {
     if (!set) return;
@@ -138,7 +144,9 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
       full: got.full,
       at: Date.now(),
     };
-    const day = updateStore((s) => s.savePick(set.day, set.prevDay, pick, again.includes(question.q)));
+    const repick = again.includes(question.q);
+    const day = updateStore((s) => s.savePick(set.day, set.prevDay, pick, repick));
+    if (!repick) events.answered(question.q, got.tier);
     setAgain((a) => a.filter((q) => q !== question.q));
     // Another tab may have answered this one first: show the pick that counts.
     setReveal({ pick: day.picks.find((p) => p.q === question.q) ?? pick, day: set.day });
@@ -192,7 +200,7 @@ export function Game({ initial, now: serverNow, teams }: { initial: Daily; now: 
       </>
     );
   } else {
-    body = <Home daily={daily} saved={saved} last={last} open={open.length} ready={!!store} teams={teams} today={today} onStart={() => go("play")} />;
+    body = <Home daily={daily} saved={saved} last={last} open={open.length} ready={!!store} teams={teams} today={today} onStart={start} />;
   }
 
   const playing = !!set && (reveal !== null || (showing === "play" && !!current));

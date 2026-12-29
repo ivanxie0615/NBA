@@ -10,6 +10,7 @@ from sqlalchemy import text
 from test_db import engine  # noqa: F401  (the fixture)
 from tipoff.daily_game.chances import load_simulator
 from tipoff.daily_game.store import (
+    RECHECK_FROM,
     Box,
     _inputs,
     build,
@@ -19,6 +20,7 @@ from tipoff.daily_game.store import (
     publish,
     published_inputs,
     ready,
+    results_for,
     settle,
 )
 from tipoff.teams import load_teams
@@ -248,6 +250,54 @@ def test_a_game_moved_to_another_day_counts_as_postponed(day_set):
     assert settle(eng, NEXT_MORNING, _box(games)).sets == [DAY]
     res = _q(eng, "select distinct result from daily_options where game_id = :g", g=moved)
     assert {r["result"] for r in res} <= {"void"}
+
+
+def test_a_day_with_every_game_postponed_is_all_void(day_set):
+    eng, _, _ = day_set
+    _exec(eng, "update games set status = 'postponed'")
+
+    def no_box(gid):
+        raise AssertionError("a postponed game has no box score to ask for")
+
+    assert settle(eng, TIP, no_box).sets == [DAY]
+    assert {r["result"] for r in _q(eng, "select result from daily_options")} == {"void"}
+
+
+def test_nights_run_on_eastern_time(day_set):
+    eng, games, _ = day_set
+    _exec(eng, "update games set status = 'final'")
+    # 1:30 AM ET, already the next day in both zones: last night's set still settles, not final.
+    assert settle(eng, datetime(2026, 12, 30, 6, 30, tzinfo=UTC), _box(games)).sets == [DAY]
+    before = datetime(2026, 12, 30, RECHECK_FROM + 5, 0, tzinfo=UTC) - timedelta(minutes=1)
+    settle(eng, before, _box(games))
+    assert _q(eng, "select final_at from daily_sets")[0]["final_at"] is None
+    settle(eng, before + timedelta(minutes=1), _box(games))
+    assert _q(eng, "select final_at from daily_sets")[0]["final_at"] is not None
+
+
+def test_nothing_scheduled_means_no_set(engine):  # noqa: F811
+    assert next_day(engine, DAY, MORNING) is None
+    # 9 PM ET on DAY is already tomorrow in UTC: a 10:30 PM ET game still belongs to DAY.
+    _add_games(engine, DAY, 1, datetime(2026, 12, 30, 3, 30, tzinfo=UTC))
+    assert next_day(engine, DAY, datetime(2026, 12, 30, 2, 0, tzinfo=UTC)) == DAY
+
+
+def test_ties_in_the_results():
+    def rows(kind, values):
+        opts = [{"answer_id": i, "game_id": "g", "full_points": 75} for i in values]
+        lines = {i: {"pts": v} for i, v in values.items() if v is not None}
+        got = results_for(kind, "pts", opts, set(), {"g": Box(1, lines)})
+        return [(r["result"], r["place"], r["points"]) for r in got]
+
+    # Two share 1st, so nobody is 2nd; the three tied for 4th all get a quarter; void isn't placed.
+    assert rows("most", {1: 30, 2: 30, 3: 25, 4: 20, 5: 20, 6: 20, 7: 12, 8: None}) == [
+        ("scored", 1, 75), ("scored", 1, 75), ("scored", 3, 38), ("scored", 4, 19),
+        ("scored", 4, 19), ("scored", 4, 19), ("scored", 7, 0), ("void", None, None),
+    ]  # fmt: skip
+    assert rows("fewest", {1: 8, 2: 11, 3: 11, 4: 20, 5: None}) == [
+        ("scored", 1, 75), ("scored", 2, 38), ("scored", 2, 38), ("scored", 4, 0),
+        ("void", None, None),
+    ]  # fmt: skip
 
 
 def test_waits_for_a_box_score_that_is_not_final(day_set):

@@ -1,17 +1,13 @@
 /** The daily set read from real Postgres (own database, so it can run beside lib/db/queries.test.ts). */
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as schema from "@/lib/db/schema";
-import { teams } from "@/lib/teams";
+import { freshSchema, TEST_DATABASE_URL } from "@/lib/db/test-schema";
 
 import { fetchDailyDay, fetchStoredSet } from "./queries";
 
-const BASE = process.env.TEST_WEB_DATABASE_URL ?? "postgresql://tipoff:tipoff@localhost:5433/tipoff_web_test";
 const SCHEMA = "daily_test"; // same database, separate schema
 const BOS = 1610612738;
 const NYK = 1610612752;
@@ -21,22 +17,14 @@ let pool: Pool;
 let available = true;
 
 beforeAll(async () => {
-  pool = new Pool({ connectionString: BASE, max: 2, options: `-c search_path=${SCHEMA}` });
+  pool = new Pool({ connectionString: TEST_DATABASE_URL, max: 2, options: `-c search_path=${SCHEMA}` });
   try {
     await pool.query("select 1");
   } catch {
     available = false;
     return;
   }
-  await pool.query(`drop schema if exists ${SCHEMA} cascade; create schema ${SCHEMA}`);
-  const dir = path.resolve(__dirname, "../../drizzle");
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    const text = readFileSync(path.join(dir, file), "utf8").replaceAll('"public".', `"${SCHEMA}".`);
-    for (const stmt of text.split("--> statement-breakpoint")) if (stmt.trim()) await pool.query(stmt);
-  }
-  for (const t of teams) {
-    await pool.query("insert into teams values ($1,$2,$3,$4,$5,$6)", [t.team_id, t.abbr, t.city, t.name, t.conference, t.division]);
-  }
+  await freshSchema(pool, SCHEMA);
   const game = (id: string, day: string, tip: string, type = "regular") =>
     pool.query(
       `insert into games (game_id, season, season_type, game_date, tipoff_utc, home_team_id, away_team_id, status)
@@ -73,6 +61,11 @@ describe("the daily set in Postgres", () => {
     expect(await fetchDailyDay(db(), "2026-12-30", new Date("2026-12-30T15:00:00Z"))).toEqual({ state: "soon", day: "2026-12-31" });
     // The day's only game has started and it never got a set: nothing left to play.
     expect(await fetchDailyDay(db(), "2026-12-31", new Date("2026-12-31T19:00:00Z"))).toEqual({ state: "none" });
+  });
+
+  it("has nothing to play once the schedule runs out", async (ctx) => {
+    if (!available) return ctx.skip();
+    expect(await fetchDailyDay(db(), "2027-01-01", new Date("2027-01-01T15:00:00Z"))).toEqual({ state: "none" });
   });
 
   it("reads a whole set, with the game day before it", async (ctx) => {

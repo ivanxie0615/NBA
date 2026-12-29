@@ -43,3 +43,7 @@ web/next-env.d.ts
 
 # mlflow (sqlite backend)
 ml/mlflow.db
+
+# playwright
+web/test-results/
+web/playwright-report/
