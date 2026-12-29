@@ -644,10 +644,15 @@ Notes:
 - The day's set is cached 15 seconds, and at most 30 when nobody is on the site, so an old copy never reaches the first visitor after a quiet spell.
 
 ### Step 4: check
-- [ ] Tests: scoring, ties, voids, locks, time zones, days with no games, storage failures; a browser test that plays 7 questions, reloads and sees settled results
-- [ ] Tracking: game started, question answered, game finished, result shared
-- [ ] Docs, README, CLAUDE.md
-- [ ] Preview link and launch checklist
+- [x] Tests: scoring, ties, voids, locks, time zones, days with no games, storage failures; a browser test that plays 7 questions, reloads and sees settled results
+- [x] Tracking: game started, question answered, game finished, result shared
+- [x] Docs, README, CLAUDE.md
+- [x] Launch checklist: [LAUNCH_SEVEN_SHOTS.md](LAUNCH_SEVEN_SHOTS.md)
+- [ ] Preview link (needs the Neon quota fixed, the dev database set for this branch in Vercel, and the branch pushed)
+
+Notes:
+- The browser test (`web/e2e/`, Playwright with the installed Google Chrome) runs the production build against its own schema in the test database, with the browser's clock in Tokyo. It covers a full day, a re-pick, a lock while the page is open, blocked, damaged and cleared storage, and days without questions or games. It writes the results itself; settling from real box scores is covered by the Python tests.
+- Vercel records custom events only on Pro and Enterprise; the project is on Hobby, so the four events are sent but not recorded there.
 
 ## Later ideas
 - (none yet)

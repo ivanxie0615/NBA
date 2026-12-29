@@ -137,6 +137,7 @@ cd ../web
 pnpm install
 pnpm db:migrate && pnpm db:seed
 pnpm dev                        # http://localhost:3000
+pnpm build && pnpm test:e2e     # plays the daily game in Google Chrome
 ```
 
 Historical ingest (`uv run tipoff ingest`) calls stats.nba.com, which blocks cloud IP ranges: run it on your own machine. Everything the scheduled jobs need comes from cdn.nba.com. See [`CLAUDE.md`](CLAUDE.md) for every command and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what was built when.
@@ -145,10 +146,10 @@ Historical ingest (`uv run tipoff ingest`) calls stats.nba.com, which blocks clo
 
 | When (ET) | Job | What it does |
 |---|---|---|
-| 9:05 AM, retried 12:05 PM | `daily` | New box scores and season stats, then today's predictions, projected scores, player lines and season odds, published before tip-off; stops once today is done |
+| 9:05 AM, retried 12:05 PM | `daily` | New box scores and season stats, then today's predictions, projected scores, player lines, season odds and the daily game's seven questions, published before tip-off; stops once today is done |
 | 5:50 PM | `daily --refresh` | Re-publishes the games that haven't started with the 5:45 PM injury report |
 | 10:50 AM and 6:05 PM | `late-news` | From 2 hours before a game until tip-off, reads the injury report every 5 minutes and re-publishes that game when its list changes |
-| 11:40 AM and 6:30 PM | `live` | Follows today's games: win chance, player lines, scores and status about every 30 seconds until the last one ends |
+| 11:40 AM and 6:30 PM | `live` | Follows today's games: win chance, player lines, scores and status about every 30 seconds until the last one ends; settles the daily game's questions as games finish |
 | Daily, about 11:20 AM | `monitor` | Checks published predictions and results against the baselines; opens a `model-health` issue if something is wrong |
 | Mondays, about 7 AM | `retrain` | Refits the game, player and score models; promotes a refit only if it's no worse than what was published over the last 4 weeks; opens an issue otherwise |
 | Daily, about 6 AM | `schedule-sync` | Schedule changes (times, postponements, new games) |

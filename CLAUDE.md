@@ -19,6 +19,7 @@ The full specs live in `docs/`:
 | `docs/DESIGN.md` | Visual design and each page's layout |
 | `docs/ARCHITECTURE.md` | System design, repo layout, DB schema, data flow |
 | `docs/ML_PLAN.md` | Data, features, leakage rules, models, evaluation |
+| `docs/LAUNCH_SEVEN_SHOTS.md` | The daily game's launch checklist, in order, and how to roll back |
 | `docs/3D_ARCHIVE.md` | The archived 3D site: where it is, how to run it, which files aren't in git |
 | `docs/ASSET_PIPELINE.md` | Archived, for reference: how the 3D models/textures were made |
 | `docs/ROADMAP.md` | Phased build plan with checkboxes. **Work from this.** |
@@ -135,6 +136,7 @@ pnpm dev                         # localhost:3000
 pnpm lint && pnpm typecheck     # typecheck runs `next typegen` first
 pnpm test                        # Vitest
 pnpm build
+pnpm test:e2e                    # plays the daily game in Google Chrome on the last `pnpm build` (needs the test Postgres; skips without it)
 pnpm db:generate                 # after editing lib/db/schema.ts (commit drizzle/*.sql)
 pnpm db:migrate && pnpm db:seed  # uses DATABASE_URL (root .env)
 ```
