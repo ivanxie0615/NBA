@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
-from sqlalchemy import Engine, MetaData, Table, text
+from sqlalchemy import Engine, text
 
 from tipoff.config import CURRENT_SEASON, RAW_CDN_DIR, STAGED_DIR
-from tipoff.db import upsert
+from tipoff.db import table, upsert
 from tipoff.features.elo import EloParams
 from tipoff.simulate.roster import Rosters
 from tipoff.simulate.season import SimConfig, simulate_season
@@ -101,10 +101,10 @@ def odds_rows(out: pd.DataFrame) -> list[dict]:
 def publish_odds(engine: Engine, out: pd.DataFrame) -> int:
     # Reflected here, not in tipoff.db.tables(): the rest of the daily job keeps working on a
     # database that hasn't been migrated yet, and only this step fails (and is caught).
-    table = Table("season_odds", MetaData(), autoload_with=engine)
+    odds = table(engine, "season_odds")
     rows = odds_rows(out)
     update = [c for c in rows[0] if c not in ("season", "as_of", "team_id")] if rows else []
-    return upsert(engine, table, rows, ["season", "as_of", "team_id"], update)
+    return upsert(engine, odds, rows, ["season", "as_of", "team_id"], update)
 
 
 def simulate_day(engine: Engine | None, day: date, inputs: Inputs, config: SimConfig | None = None,

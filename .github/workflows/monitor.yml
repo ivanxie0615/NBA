@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 15
     env:
       DATABASE_URL_PROD: ${{ secrets.DATABASE_URL }}
+      TIPOFF_STATE_CACHE: data/state-cache
       MLFLOW_DISABLE_AGENT_HINT: "1"
     defaults:
       run:
@@ -41,10 +42,23 @@ jobs:
           cache-dependency-glob: ml/uv.lock
       - if: steps.gate.outputs.skip != 'true'
         run: uv sync --locked
+      # The history and models from the last run: Neon sends them again only if they changed.
+      - uses: actions/cache/restore@v6
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          path: ml/data/state-cache
+          key: state-monitor-none
+          restore-keys: state-monitor-
       - name: Check the published models
         id: check
         if: steps.gate.outputs.skip != 'true'
         run: uv run tipoff monitor --target prod --pull
+      - uses: actions/cache/save@v6
+        if: always() && steps.gate.outputs.skip != 'true' && hashFiles('ml/data/state-cache/*') != ''
+        continue-on-error: true
+        with:
+          path: ml/data/state-cache
+          key: state-monitor-${{ hashFiles('ml/data/state-cache/*') }}
       - name: Open, update or close the model-health issue
         if: steps.gate.outputs.skip != 'true'
         env:

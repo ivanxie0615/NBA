@@ -23,9 +23,9 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import Engine, MetaData, Table, select, text, update
+from sqlalchemy import Engine, select, text, update
 
-from tipoff.db import tables, upsert
+from tipoff.db import table, tables, upsert
 from tipoff.ingest.cdn_box import BOX_URL
 from tipoff.ingest.http import PermanentHTTPError, TransientHTTPError, get_cdn_json
 from tipoff.ingest.nba_cdn import SCOREBOARD_URL, parse_scoreboard
@@ -87,7 +87,7 @@ def write_charts(engine: Engine, charts: dict[str, dict], model, source: str,
     assert source in {"live", "backfill"}
     now = now or datetime.now(UTC)
     t = tables(engine)
-    wp = Table("win_probability", MetaData(), autoload_with=engine)
+    wp = table(engine, "win_probability")
     upsert(engine, t["model_versions"], [_model_version_row(model, now)], ["model_version"],
            update=["trained_at", "train_window", "mlflow_run_id"])  # fmt: skip
     rows = [{"game_id": gid, "model_version": model.version, "updated_at": now,
@@ -142,7 +142,7 @@ class LiveRun:
 def _final_written(engine: Engine, game_ids: list[str]) -> set[str]:
     if not game_ids:
         return set()
-    wp = Table("win_probability", MetaData(), autoload_with=engine)
+    wp = table(engine, "win_probability")
     with engine.connect() as conn:
         rows = conn.execute(select(wp.c.game_id).where(wp.c.game_id.in_(game_ids))
                             .where(wp.c.is_final)).all()  # fmt: skip
@@ -164,6 +164,10 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
     deadline = start + budget
     seen: dict[str, int] = {}  # game -> last play written
     inactive: dict[str, set[int]] = {}  # game -> players not dressed, read once after tip-off
+    # What was published before tip-off can't change once a game is on: read it once per game.
+    picks: dict[str, float] = {}
+    projections: dict[str, pd.DataFrame] = {}
+    done: set[str] = set()  # games whose final chart is stored
     while True:
         try:
             board = parse_scoreboard(fetch(SCOREBOARD_URL))
@@ -177,11 +181,13 @@ def run_live(engine: Engine, model, *, interval: float = 30.0, budget: timedelta
         board = board[board["game_id"].str[:3].isin(("002", "004", "005"))]
         if not board.empty:
             _update_games(engine, board)
-        done = _final_written(engine, board.loc[board["status"] == "final", "game_id"].tolist())
+        ended = set(board.loc[board["status"] == "final", "game_id"])
+        done |= _final_written(engine, sorted(ended - done))
         todo = board[(board["status"] == "live")
                      | ((board["status"] == "final") & ~board["game_id"].isin(done))]  # fmt: skip
-        picks = pregame_picks(engine, todo["game_id"].tolist())
-        projections = _projections(engine, todo) if player_model is not None else {}
+        picks |= pregame_picks(engine, [g for g in todo["game_id"] if g not in picks])
+        if player_model is not None:
+            projections |= _projections(engine, todo[~todo["game_id"].isin(projections)])
         charts, player_lines = {}, {}
         for g in todo.itertuples(index=False):
             if g.game_id not in picks:

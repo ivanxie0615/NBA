@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from functools import cache
 from typing import Any, Literal
+from weakref import WeakKeyDictionary
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine, MetaData, Table, create_engine
@@ -48,7 +49,26 @@ def get_engine(target: Target = "dev", url: str | None = None) -> Engine:
     return _engine(url or database_url(target))
 
 
+_reflected: WeakKeyDictionary[Engine, dict[str, Table]] = WeakKeyDictionary()
+
+
+def table(engine: Engine, name: str) -> Table:
+    """One reflected table. Read once per engine: reflecting takes far more traffic than most of
+    the queries that follow it, and the game-night job writes every 30 seconds for hours."""
+    known = _reflected.setdefault(engine, {})
+    if name not in known:
+        known[name] = Table(name, MetaData(), autoload_with=engine)
+    return known[name]
+
+
 def tables(engine: Engine) -> dict[str, Table]:
+    """The core tables, reflected once per engine (see ``table``)."""
+    if "pipeline_state" not in _reflected.setdefault(engine, {}):
+        _reflected[engine].update(_reflect(engine))
+    return _reflected[engine]
+
+
+def _reflect(engine: Engine) -> dict[str, Table]:
     meta = MetaData()
     meta.reflect(bind=engine, only=["teams", "games", "model_versions", "game_predictions",
                                     "player_projections", "pipeline_state", "team_game_stats",
