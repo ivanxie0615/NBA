@@ -15,9 +15,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import pandas as pd
-from sqlalchemy import Engine, MetaData, Table, exists, func, select
+from sqlalchemy import Engine, exists, func, select
 
-from tipoff.db import tables, upsert
+from tipoff.db import table, tables, upsert
 from tipoff.publish.publish import _game_stub, _model_version_row
 
 log = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def publish_scores(engine: Engine, scores: pd.DataFrame,
         return result
     now = now or datetime.now(UTC)
     t = tables(engine)
-    sp = Table("score_predictions", MetaData(), autoload_with=engine)
+    sp = table(engine, "score_predictions")
     source = scores["source"].iloc[0]
     assert set(scores["source"]) == {source} and source in {"live", "backfill"}
 

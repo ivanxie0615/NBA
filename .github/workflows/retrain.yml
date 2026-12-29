@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 45
     env:
       DATABASE_URL_PROD: ${{ secrets.DATABASE_URL }}
+      TIPOFF_STATE_CACHE: data/state-cache
       MLFLOW_DISABLE_AGENT_HINT: "1"
     defaults:
       run:
@@ -46,6 +47,13 @@ jobs:
           cache-dependency-glob: ml/uv.lock
       - if: steps.gate.outputs.skip != 'true'
         run: uv sync --locked
+      # The history and models from the last run: Neon sends them again only if they changed.
+      - uses: actions/cache/restore@v6
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          path: ml/data/state-cache
+          key: state-retrain-none
+          restore-keys: state-retrain-
       - name: Retrain and compare
         id: retrain
         if: steps.gate.outputs.skip != 'true'
@@ -64,3 +72,9 @@ jobs:
           gh issue create --repo "$GITHUB_REPOSITORY" \
             --title "Weekly retrain kept a champion ($(date -u +%Y-%m-%d))" \
             --body-file "$RUNNER_TEMP/retrain.md"
+      - uses: actions/cache/save@v6
+        if: always() && steps.gate.outputs.skip != 'true' && hashFiles('ml/data/state-cache/*') != ''
+        continue-on-error: true
+        with:
+          path: ml/data/state-cache
+          key: state-retrain-${{ hashFiles('ml/data/state-cache/*') }}

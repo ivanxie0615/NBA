@@ -158,7 +158,7 @@ Historical ingest (`uv run tipoff ingest`) calls stats.nba.com, which blocks clo
 | Daily, about 11:20 AM | `monitor` | Checks published predictions and results against the baselines; opens a `model-health` issue if something is wrong |
 | Mondays, about 7 AM | `retrain` | Refits the game, player and score models; promotes a refit only if it's no worse than what was published over the last 4 weeks; opens an issue otherwise |
 | Daily, about 6 AM | `schedule-sync` | Schedule changes (times, postponements, new games) |
-| Hourly, about 6 PM to 2 AM | `results-sync` | Scores and finals, as a backstop to `live` |
+| About 8 PM, 11 PM and 2 AM | `results-sync` | Scores and finals, as a backstop to `live` |
 | 10:40 AM | `freshness-check` | Fails (and GitHub emails) if a game has no prediction |
 
 GitHub starts scheduled workflows hours late, so Vercel Schedules (`web/vercel.json`) start `daily`, `late-news`, `live` and `freshness-check` at these times through a protected route that dispatches the workflow; their GitHub schedules stay as a backstop. The other jobs run on GitHub's schedule.

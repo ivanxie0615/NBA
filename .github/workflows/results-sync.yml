@@ -1,10 +1,10 @@
 name: results-sync
 
-# Hourly during game time: refresh live status and final scores from cdn.nba.com.
+# Three times a night: refresh live status and final scores from cdn.nba.com.
 # Never calls stats.nba.com. GitHub cron is UTC and best-effort (can run late).
 on:
   schedule:
-    - cron: "17 23,0-7 * * *" # hourly, ~18:17-02:17 ET (EST) / 19:17-03:17 ET (EDT)
+    - cron: "17 1,4,7 * * *" # ~20:17, 23:17 and 02:17 ET (EST): a backstop, the live job writes the same
   workflow_dispatch:
 
 permissions:

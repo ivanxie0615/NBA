@@ -17,6 +17,7 @@ import type { LivePlayerLines, LivePlayerRow } from "@/lib/live-lines";
 import { GRADED_MOMENTS, type LiveChance, type LiveGrades, type WinProbability, type WinProbPoint } from "@/lib/win-prob";
 
 import type { Db } from "./client";
+import { gamesLife } from "./freshness";
 import { currentGamePredictions, currentPlayerProjections, currentScorePredictions, games, livePlayerLines, winProbability } from "./schema";
 
 function rows<T>(result: unknown): T[] {
@@ -368,12 +369,16 @@ export async function fetchSlate(db: Db, today: string): Promise<Slate> {
   return { today, games: [], next: { day, games: g }, details };
 }
 
-/** Cached slate (predictions change about once a day; scores every few minutes). */
+// "use cache: remote" is shared by every server instance. Plain "use cache" lives in one instance's
+// memory, which on Vercel is often gone by the next visit, so each visit would wake the database.
+
+/** Cached slate, for as long as nothing in it can change (`freshness.ts`). */
 export async function getSlate(today: string): Promise<Slate> {
-  "use cache";
-  cacheLife("minutes");
+  "use cache: remote";
   const { getDb } = await import("./client");
-  return fetchSlate(getDb(), today);
+  const slate = await fetchSlate(getDb(), today);
+  cacheLife(gamesLife([...slate.games, ...(slate.next?.games ?? [])], Date.now()));
+  return slate;
 }
 
 /** One game in full for its breakdown page: the game, each team's last 10, the season series. */
@@ -413,12 +418,13 @@ export async function fetchGameDetail(db: Db, gameId: string): Promise<GameDetai
   };
 }
 
-/** Cached breakdown (scores and predictions change at most every few minutes). */
+/** Cached breakdown, for as long as nothing in it can change (`freshness.ts`). */
 export async function getGameDetail(gameId: string): Promise<GameDetail | null> {
-  "use cache";
-  cacheLife("minutes");
+  "use cache: remote";
   const { getDb } = await import("./client");
-  return fetchGameDetail(getDb(), gameId);
+  const detail = await fetchGameDetail(getDb(), gameId);
+  cacheLife(gamesLife(detail ? [detail.game] : [], Date.now()));
+  return detail;
 }
 
 export interface SeasonGrades {
@@ -474,7 +480,7 @@ export async function fetchGradedSeasons(db: Db, postseason = false): Promise<Se
 
 /** Cached graded games (results and predictions change a few times a day). */
 export async function getGradedSeasons(postseason = false): Promise<SeasonGrades[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   const { getDb } = await import("./client");
   return fetchGradedSeasons(getDb(), postseason);
@@ -569,7 +575,7 @@ export async function fetchSeasonOdds(db: Db): Promise<SeasonOddsReport | null> 
 
 /** Cached season odds (the simulator runs once a day, in the morning job). */
 export async function getSeasonOdds(): Promise<SeasonOddsReport | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   const { getDb } = await import("./client");
   return fetchSeasonOdds(getDb());
@@ -650,7 +656,7 @@ export async function fetchTeamPage(db: Db, abbr: string, today: string): Promis
 
 /** Cached team page (ratings and odds change once a morning; results a few times a day). */
 export async function getTeamPage(abbr: string, today: string): Promise<TeamPageData | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   const { getDb } = await import("./client");
   return fetchTeamPage(getDb(), abbr, today);
@@ -771,7 +777,7 @@ export async function fetchLiveGrades(db: Db, season: string): Promise<LiveGrade
 }
 
 export async function getLiveGrades(season: string): Promise<LiveGrades | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife("hours");
   const { getDb } = await import("./client");
   return fetchLiveGrades(getDb(), season);

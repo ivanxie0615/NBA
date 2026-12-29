@@ -178,6 +178,27 @@ def test_upcoming_only_ignores_started_games(engine):
     assert missing_predictions(engine, day, upcoming_only=True) == ["0022600922"]
 
 
+def test_unchanged_state_is_not_downloaded_again(engine, tmp_path, monkeypatch):
+    from tipoff import state
+
+    monkeypatch.setenv(state.CACHE_ENV, str(tmp_path / "cache"))
+    digest = state.push(engine, "champion", b"one", {"v": 1})
+    kept = tmp_path / "cache" / f"champion-{digest}.bin"
+    assert kept.read_bytes() == b"one"
+    # Only the checksum is asked for: the stored bytes could be anything and it wouldn't notice.
+    with engine.begin() as conn:
+        conn.execute(text("update pipeline_state set data = 'x'::bytea"))
+    assert state.pull(engine, "champion") == (b"one", {"v": 1})
+    # A damaged copy is never used; and a new version replaces the old file.
+    kept.write_bytes(b"bad")
+    with pytest.raises(state.StateError, match="Checksum"):
+        state.pull(engine, "champion")
+    state.push(engine, "champion", b"two", {"v": 2})
+    kept.with_name(kept.name).unlink(missing_ok=True)
+    assert state.pull(engine, "champion") == (b"two", {"v": 2})
+    assert [f.read_bytes() for f in (tmp_path / "cache").iterdir()] == [b"two"]
+
+
 def test_state_roundtrip_and_safety(engine, tmp_path):
     import io
     import tarfile

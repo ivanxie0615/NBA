@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import tarfile
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,9 @@ STAGED_FILES = ("games.parquet", "team_games.parquet", "player_games.parquet")
 # Packed when present; an archive from before they existed is still accepted.
 OPTIONAL_FILES = ("injury_reports.parquet", "injury_snapshots.parquet")
 
+# A folder the workflows keep between runs with actions/cache, so unchanged state isn't downloaded.
+CACHE_ENV = "TIPOFF_STATE_CACHE"
+
 
 class StateError(RuntimeError):
     pass
@@ -37,6 +41,7 @@ class StateError(RuntimeError):
 
 def push(engine: Engine, key: str, data: bytes, meta: dict[str, Any] | None = None) -> str:
     digest = hashlib.sha256(data).hexdigest()
+    _remember(key, digest, data)
     row = {"key": key, "data": data, "sha256": digest, "bytes": len(data),
            "meta": meta or {}, "updated_at": func.now()}  # fmt: skip
     upsert(engine, tables(engine)["pipeline_state"], [row], ["key"],
@@ -44,16 +49,50 @@ def push(engine: Engine, key: str, data: bytes, meta: dict[str, Any] | None = No
     return digest
 
 
+def _cache_file(key: str, digest: str) -> Path | None:
+    root = os.environ.get(CACHE_ENV)
+    return Path(root) / f"{key}-{digest}.bin" if root else None
+
+
+def _remember(key: str, digest: str, data: bytes) -> None:
+    """Keep the bytes on disk for the next run (only where ``CACHE_ENV`` is set), one per key."""
+    path = _cache_file(key, digest)
+    if path is None or path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for old in path.parent.glob(f"{key}-{'[0-9a-f]' * 64}.bin"):
+        old.unlink()
+    path.write_bytes(data)
+
+
+def _recall(key: str, digest: str) -> bytes | None:
+    path = _cache_file(key, digest)
+    data = path.read_bytes() if path is not None and path.exists() else None
+    # Trusted only if it's exactly what the database says it should be.
+    return data if data is not None and hashlib.sha256(data).hexdigest() == digest else None
+
+
 def pull(engine: Engine, key: str) -> tuple[bytes, dict[str, Any]]:
+    """The stored bytes and their meta. The database is asked for the checksum first, and for the
+    bytes only when the copy on disk (see ``CACHE_ENV``) isn't the same: Neon's free plan has 5 GB
+    of transfer a month. They come in binary, because text (the default) doubles their size."""
     t = tables(engine)["pipeline_state"]
-    with engine.connect() as conn:
-        row = conn.execute(select(t.c.data, t.c.sha256, t.c.meta).where(t.c.key == key)).first()
-    if row is None:
-        raise StateError(f"No '{key}' in pipeline_state. Run `tipoff state push` locally first.")
-    data = bytes(row.data)
-    if hashlib.sha256(data).hexdigest() != row.sha256:
-        raise StateError(f"Checksum mismatch for '{key}'")
-    return data, dict(row.meta or {})
+    for _ in range(2):  # once more if another job replaced it between the two reads
+        with engine.connect() as conn:
+            row = conn.execute(select(t.c.sha256, t.c.meta).where(t.c.key == key)).first()
+            if row is None:
+                raise StateError(
+                    f"No '{key}' in pipeline_state. Run `tipoff state push` locally first."
+                )
+            data = _recall(key, row.sha256)
+            if data is None:
+                with conn.connection.cursor(binary=True) as cur:
+                    cur.execute("select data from pipeline_state where key = %s", (key,))
+                    data = bytes(cur.fetchone()[0])
+        if hashlib.sha256(data).hexdigest() == row.sha256:
+            _remember(key, row.sha256, data)
+            return data, dict(row.meta or {})
+    raise StateError(f"Checksum mismatch for '{key}'")
 
 
 def pack_staged(staged_dir: Path = STAGED_DIR) -> bytes:

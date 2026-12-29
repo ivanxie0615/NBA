@@ -13,9 +13,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import Engine, MetaData, Table, text
+from sqlalchemy import Engine, text
 
-from tipoff.db import tables, upsert
+from tipoff.db import table, tables, upsert
 from tipoff.ingest.pbp import clock_seconds, elapsed
 from tipoff.ingest.pbp_players import lines_at, parse_events
 from tipoff.models.live_players import REGULATION, STATS
@@ -120,7 +120,7 @@ def write_lines(engine: Engine, rows: dict[str, dict], model, now: datetime | No
         "train_window": getattr(model, "train_window", None), "metrics": None,
         "mlflow_run_id": getattr(model, "mlflow_run_id", None)}], ["model_version"],
         update=["trained_at", "train_window", "mlflow_run_id"])  # fmt: skip
-    lp = Table("live_player_lines", MetaData(), autoload_with=engine)
+    lp = table(engine, "live_player_lines")
     out = [{"game_id": gid, "model_version": model.version, "updated_at": now, **v}
            for gid, v in rows.items()]  # fmt: skip
     return upsert(engine, lp, out, ["game_id"],

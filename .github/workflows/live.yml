@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 355
     env:
       DATABASE_URL_PROD: ${{ secrets.DATABASE_URL }}
+      TIPOFF_STATE_CACHE: data/state-cache
     defaults:
       run:
         working-directory: ml
@@ -40,10 +41,23 @@ jobs:
           cache-dependency-glob: ml/uv.lock
       - if: steps.gate.outputs.skip != 'true'
         run: uv sync --locked
+      # The history and models from the last run: Neon sends them again only if they changed.
+      - uses: actions/cache/restore@v6
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          path: ml/data/state-cache
+          key: state-live-none
+          restore-keys: state-live-
       - name: Live win probability
         id: live
         if: steps.gate.outputs.skip != 'true'
         run: uv run tipoff live --target prod --budget-minutes 340
+      - uses: actions/cache/save@v6
+        if: always() && steps.gate.outputs.skip != 'true' && hashFiles('ml/data/state-cache/*') != ''
+        continue-on-error: true
+        with:
+          path: ml/data/state-cache
+          key: state-live-${{ hashFiles('ml/data/state-cache/*') }}
       - name: Hand off to a fresh run
         if: steps.live.outputs.handoff == 'true'
         env:
