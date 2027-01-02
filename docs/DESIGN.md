@@ -109,10 +109,11 @@ Framings are stored by where the camera stands about his feet and where his ches
 Without WebGL (2D fallback), the page advances the phases on short timers instead.
 
 ### Shot outcome
-`pickShot` in `lib/shot-path.ts`; right or wrong comes from `verdict` in `lib/slate.ts`.
-- Right: always a clean swish (the user's decision, 2026-12-31; it used to depend on the model's confidence).
-- Wrong, and the model gave the picked team at least 40%: off the back iron, around the rim and out the side.
-- Wrong, under 40%: off the front of the rim and back toward the shooter.
+`pickShot` in `lib/shot-path.ts`; right or wrong comes from `verdict` in `lib/slate.ts`, which only the final score decides.
+- Until there's a final score: always a clean swish, whichever team is picked (the user's decision, 2027-01-01; a pick against the model used to miss).
+- Final, and the pick was right: a clean swish.
+- Final, the pick was wrong, and the model gave the picked team at least 40%: off the back iron, around the rim and out the side.
+- Final, wrong, under 40%: off the front of the rim and back toward the shooter.
 
 ### Ball flight math
 - A quadratic Bezier from the release to the rim at an even pace, which is a thrown ball's real path. Apex 2.5 m over the higher end plus 0.1 m per meter beyond 6.8 m; 0.95 s in the air plus 0.07 s per meter beyond (about 1.4 s from center court).

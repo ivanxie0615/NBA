@@ -55,12 +55,14 @@ describe("picking a winner", () => {
     expect(pickBlocker(game("a", { prediction: null, status: "final", homeScore: 90, awayScore: 99 }))).toBeNull();
   });
 
-  it("judges a pick against the model before the game and the final score after", () => {
-    expect(verdict(game("a"), "home")).toEqual({ right: true, judgedBy: "model" }); // model: home 64%
-    expect(verdict(game("a"), "away")).toEqual({ right: false, judgedBy: "model" });
+  it("judges a pick only on the final score, never on the model's", () => {
+    for (const side of ["home", "away"] as const) {
+      expect(verdict(game("a"), side)).toBeNull();
+      expect(verdict(game("a", { status: "live", homeScore: 90, awayScore: 99 }), side)).toBeNull();
+    }
     const final = game("a", { status: "final", homeScore: 90, awayScore: 99 });
-    expect(verdict(final, "away")).toEqual({ right: true, judgedBy: "final" }); // the model missed
-    expect(verdict(game("a", { prediction: null }), "home")).toBeNull();
+    expect(verdict(final, "away")).toEqual({ right: true }); // the model missed
+    expect(verdict(final, "home")).toEqual({ right: false });
   });
 
   it("sets the pick against the model's, and settles it only on the final score", () => {

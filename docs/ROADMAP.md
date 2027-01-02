@@ -592,7 +592,7 @@ The user's requests, 2026-12-31.
 - [x] The user picked how the color comes in: develop, out of six endings; the others are deleted
 - [x] "The model has made its pick. Who's yours?" on the home page
 - [x] The face-off on the results screen (the user kept it, 2027-01-01)
-- [ ] Before a final the shot still goes in or misses by the model's pick; decide if that should change
+- [x] Every pick goes in until there's a final score; after it, wrong picks miss (the user's decision, 2027-01-01)
 
 Notes:
 - The shot's problem was timing, not the motion: the camera kept drifting through the flight and the shot started after the swing looked finished. Mixamo still has no jump shot, so the shot stays in code.

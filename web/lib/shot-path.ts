@@ -1,6 +1,6 @@
 /**
  * The ball's path in the prediction cinematic (DESIGN.md section 4): an arc from the release point
- * to the rim, then a clean swish when the pick is right or one of two misses when it's wrong, and on
+ * to the rim, then a clean swish, or one of two misses when the final score proved the pick wrong, and on
  * down to the floor. No physics engine, just segments relative to the rim.
  */
 
@@ -13,7 +13,7 @@ export interface Vec3 {
 export type ShotOutcome = "swish" | "rimOut" | "brick";
 
 /**
- * The shot for a user's pick: a clean swish when the pick is right; when it's wrong, around the
+ * The shot for a user's pick: a clean swish unless the final score proved it wrong; then around the
  * rim and out if the picked team had a fair chance (40%+), off the front of the rim if it didn't.
  */
 export function pickShot(right: boolean, pickProb: number): ShotOutcome {

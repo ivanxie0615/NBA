@@ -2,7 +2,7 @@
 
 ## 1. Vision
 
-A website that makes an ML model fun to use. A visitor lands on an arena drawn in light with two hologram players in the jerseys of tonight's matchup, **clicks the player they think will win**, and watches him shoot: it goes in if they're right and misses if they're wrong. Then the numbers appear: that team's numbers, the game's win probabilities and why the model thinks so. Anyone curious can open the docs and see how the model works.
+A website that makes an ML model fun to use. A visitor lands on an arena drawn in light with two hologram players in the jerseys of tonight's matchup, **clicks the player they think will win**, and watches him shoot: it goes in, unless the game is over and they picked the loser. Then the numbers appear: that team's numbers, the game's win probabilities and why the model thinks so. Anyone curious can open the docs and see how the model works.
 
 ### Goals
 1. A memorable 3D experience that takes under 10 seconds from landing to seeing a prediction.
@@ -29,7 +29,7 @@ Land on home
        ├─ Today's games in a drawer on the left edge
        │    └─ Pick a card -> players swap jerseys -> scene resets to idle
        └─ Click a player (or its team name) to pick that team to win
-            └─ Cinematic: the picked player shoots -> in if the pick is right, off the rim if wrong
+            └─ Cinematic: the picked player shoots -> in, or off the rim if the game is over and the pick lost
                  └─ Results: right or wrong, the picked team's numbers, the game's numbers
                       ├─ "<other team> stats" (corner button) -> the other team's numbers
                       └─ "Home" -> back to the matchup (pick another game from the drawer)
@@ -58,8 +58,8 @@ Land on home
 ### 3.2 Pick cinematic
 
 Full storyboard and timings: `docs/DESIGN.md §4`. Requirements:
-- The picked player shoots. **Right or wrong:** before the game ends, a pick is right when it matches the model's pick; once the game is final, when it matches the real winner.
-- Right: always a clean swish. Wrong: it misses (around the rim and out if the team had a fair chance, off the front of the rim if not).
+- The picked player shoots. **Right or wrong:** only the final score decides. Until then every pick goes in, with or against the model.
+- A make is always a clean swish. Once the game is final, a wrong pick misses (around the rim and out if the team had a fair chance, off the front of the rim if not).
 - The camera stops as the ball leaves his hand, and he's on the screen throughout. The stats fade in one at a time once the camera stops on him.
 - About 4 to 5 seconds, with a **Skip** control (and Esc) throughout.
 - With `prefers-reduced-motion`, skip straight to results.

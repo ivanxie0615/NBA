@@ -7,7 +7,7 @@
  *   the other player fades out while the camera swings round the picked one; he turns to the real
  *   basket at the far end, gathers, jumps and shoots inside that same move, and the camera comes to
  *   rest at the instant the ball leaves his hand -> it holds dead still while the ball flies, its
- *   arc drawn behind it -> a swish if the pick is right, a miss if it's wrong -> he reacts and
+ *   arc drawn behind it -> a swish, or a miss if the final score proved the pick wrong -> he reacts and
  *   turns back as the camera comes round to his close-up, never leaving the frame
  *   (lib/shot-camera.ts) -> the moment it stops, the results. On the results screen the camera
  *   frames whichever team is being viewed.
@@ -258,7 +258,7 @@ export function Matchup({
       const left = spin.getObjectByName(FINGERS[0]) ?? spin.getObjectByName(LEFT_HAND_BONE);
       const rightHand = spin.getObjectByName(FINGERS[1]) ?? spin.getObjectByName(HAND_BONE);
       r.hands = left && rightHand ? [left, rightHand] : null;
-      // In if the pick is right, out if it's wrong (judged by the final score once there is one).
+      // Always in until there's a final score; after that, out if the pick was wrong.
       const correct = verdict(game, shooter.side)?.right ?? true;
       const outcome = pickShot(correct, winProb(game, shooter.side) ?? 0.5);
       // A long shot: more time in the air and a higher arc than a two.

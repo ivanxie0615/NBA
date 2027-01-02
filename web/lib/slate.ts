@@ -116,18 +116,10 @@ export function pickBlocker(game: SlateGame): string | null {
   return "Prediction pending. Predictions are published around 9 AM ET on game day.";
 }
 
-export interface Verdict {
-  right: boolean;
-  /** What the pick was judged against: the final score, or the model before the game ends. */
-  judgedBy: "final" | "model";
-}
-
-/** Was the user's pick right? Against the final score once the game is over, else the model. */
-export function verdict(game: SlateGame, pick: Side): Verdict | null {
+/** Was the pick right? Only the final score decides; null until there is one. */
+export function verdict(game: SlateGame, pick: Side): { right: boolean } | null {
   const actual = actualWinner(game);
-  if (actual) return { right: actual === pick, judgedBy: "final" };
-  const model = predictedWinner(game);
-  return model ? { right: model === pick, judgedBy: "model" } : null;
+  return actual && { right: actual === pick };
 }
 
 /** The visitor's pick beside the model's (the results screen's face-off). */

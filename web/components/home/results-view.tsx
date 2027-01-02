@@ -136,10 +136,9 @@ export function ResultsView({
   };
 
   // Nothing is right or wrong until the game is over; before that it's only you and the model.
-  const settled = v?.judgedBy === "final";
   const headline = isPick
     ? (duel?.headline ?? (v ? (v.right ? "You're right." : "Not this time.") : "Pick made."))
-    : settled
+    : v
       ? v.right
         ? "That one wins."
         : "Not that one."
@@ -148,14 +147,13 @@ export function ResultsView({
           ? "The model's pick."
           : "Not the model's pick."
         : "The other side.";
-  const detail =
-    v?.judgedBy === "final"
-      ? `Final: ${game.away.abbr} ${game.awayScore}–${game.homeScore} ${game.home.abbr}.${
-          shownP !== null ? ` The model gave the ${shown.name} ${pct(shownP)}.` : ""
-        }`
-      : shownP !== null
-        ? `The model gives the ${shown.name} a ${pct(shownP)} chance.${game.status === "final" ? "" : " The final score settles it."}`
-        : "";
+  const detail = v
+    ? `Final: ${game.away.abbr} ${game.awayScore}–${game.homeScore} ${game.home.abbr}.${
+        shownP !== null ? ` The model gave the ${shown.name} ${pct(shownP)}.` : ""
+      }`
+    : shownP !== null
+      ? `The model gives the ${shown.name} a ${pct(shownP)} chance.${game.status === "final" ? "" : " The final score settles it."}`
+      : "";
   // The projected score from the viewed team's side, under the verdict.
   const projected = (() => {
     if (!game.score) return null;
@@ -205,7 +203,7 @@ export function ResultsView({
               {(!duel || !isPick) && (
                 <p className="eyebrow">{isPick ? `Your pick · ${shown.name}` : `The other side · ${shown.name}`}</p>
               )}
-              <h2 id="results-heading" ref={heading} tabIndex={-1} className="results__verdict" data-right={settled ? v.right : undefined}>
+              <h2 id="results-heading" ref={heading} tabIndex={-1} className="results__verdict" data-right={v?.right}>
                 {headline}
               </h2>
               {detail && <p className="results__detail">{detail}</p>}
