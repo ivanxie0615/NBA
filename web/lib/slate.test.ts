@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NO_PLAYERS } from "@/lib/players";
 import { teamStats } from "@/lib/team-stats";
 
-import { defaultGame, pickBlocker, predictedWinner, type SlateGame, verdict } from "@/lib/slate";
+import { defaultGame, faceOff, pickBlocker, predictedWinner, type SlateGame, verdict } from "@/lib/slate";
 
 const team = (abbr: string) => ({
   teamId: 1, abbr, city: abbr, name: abbr, wins: 0, losses: 0,
@@ -61,6 +61,18 @@ describe("picking a winner", () => {
     const final = game("a", { status: "final", homeScore: 90, awayScore: 99 });
     expect(verdict(final, "away")).toEqual({ right: true, judgedBy: "final" }); // the model missed
     expect(verdict(game("a", { prediction: null }), "home")).toBeNull();
+  });
+
+  it("sets the pick against the model's, and settles it only on the final score", () => {
+    expect(faceOff(game("a"), "home")).toMatchObject({ model: "home", same: true, right: null, headline: "Same pick." });
+    expect(faceOff(game("a"), "away")).toMatchObject({ model: "home", same: false, right: null, headline: "You vs. the model." });
+    const awayWon = game("a", { status: "final", homeScore: 90, awayScore: 99 });
+    expect(faceOff(awayWon, "away")).toMatchObject({ right: { you: true, model: false }, headline: "You beat the model." });
+    expect(faceOff(awayWon, "home")).toMatchObject({ right: { you: false, model: false }, headline: "You both missed." });
+    const homeWon = game("a", { status: "final", homeScore: 99, awayScore: 90 });
+    expect(faceOff(homeWon, "away")?.headline).toBe("The model wins.");
+    expect(faceOff(homeWon, "home")?.headline).toBe("You both got it.");
+    expect(faceOff(game("a", { prediction: null }), "home")).toBeNull();
   });
 
   it("names the predicted winner", () => {

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { Cursor } from "@/components/cursor";
 import { HideOnHome } from "@/components/hide-on-home";
+import { HomeCurtain } from "@/components/home/curtain";
 import { Interactions } from "@/components/interactions";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav, SiteNavFallback } from "@/components/site-nav";
@@ -57,6 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <Suspense fallback={<SiteNavFallback />}>
           <SiteNav />
+        </Suspense>
+        <Suspense fallback={null}>
+          <HomeCurtain />
         </Suspense>
         <Interactions />
         <Cursor />

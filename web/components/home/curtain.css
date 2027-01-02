@@ -1,0 +1,54 @@
+/* The loading curtain and the page's drawing (components/home/curtain.tsx, lib/intro.ts). */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 65; /* over the header and the grain, under the cursor */
+  /* The room's navy: a shade lighter than the black behind it, so its edge shows as it goes up. */
+  background: #0b1533;
+  will-change: transform;
+}
+.curtain[data-lifting] {
+  animation: curtain-up 0.95s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+@keyframes curtain-up {
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+/* Behind it: black, with only the header. */
+main[data-intro="loading"] :is([data-draw], [data-scene]),
+main[data-intro="lifting"] :is([data-draw], [data-scene]) {
+  visibility: hidden;
+}
+main[data-intro="loading"],
+main[data-intro="lifting"],
+main[data-intro="drawing"] {
+  background: #000;
+}
+
+/* The page's own pieces print on in coarse steps while the shader draws the scene. */
+main[data-intro="drawing"] [data-draw] {
+  animation: draw-on 0.7s steps(18) both;
+  animation-delay: var(--draw, 0.7s);
+}
+@keyframes draw-on {
+  from {
+    clip-path: inset(-1rem 100% -1rem -1rem);
+  }
+  to {
+    clip-path: inset(-1rem -1rem -1rem -1rem);
+  }
+}
+/* Without the shader the scene prints up from the floor. */
+main[data-intro="drawing"][data-plain] [data-scene] {
+  animation: scene-on 1.5s steps(36) both;
+}
+@keyframes scene-on {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

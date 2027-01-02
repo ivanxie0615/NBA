@@ -45,7 +45,7 @@ Land on home
 
 **Primary action: pick a winner** (no Predict button)
 - Hovering a player highlights him and makes him a little bigger; clicking him picks his team.
-- Each team name is also a button ("Pick the Boston Celtics to win") for keyboards and touch; focusing it highlights the player. A small line under the players says "Click a player to pick who wins" (or "Tap…" on touch).
+- Each team name is also a button ("Pick the Boston Celtics to win") for keyboards and touch; focusing it highlights the player. A line under the players says "The model has made its pick. Who's yours?" (when there's a prediction), and a small one "Click a player to pick who wins" (or "Tap…" on touch).
 - Picking is off, with the reason shown, when the game is postponed or its prediction isn't published yet. Finished games can always be picked (the final score judges them).
 
 **Today's games** (DESIGN.md section 2)
@@ -59,14 +59,15 @@ Land on home
 
 Full storyboard and timings: `docs/DESIGN.md §4`. Requirements:
 - The picked player shoots. **Right or wrong:** before the game ends, a pick is right when it matches the model's pick; once the game is final, when it matches the real winner.
-- Right: it goes in, and how depends on the model's confidence in that team (clean swish, off the back iron, or a rattle in). Wrong: it misses (around the rim and out if the team had a fair chance, off the front of the rim if not).
+- Right: always a clean swish. Wrong: it misses (around the rim and out if the team had a fair chance, off the front of the rim if not).
+- The camera stops as the ball leaves his hand, and he's on the screen throughout. The stats fade in one at a time once the camera stops on him.
 - About 4 to 5 seconds, with a **Skip** control (and Esc) throughout.
 - With `prefers-reduced-motion`, skip straight to results.
 
 ### 3.3 Results screen
 
 No panel: the camera holds the viewed player close (upper body), and the stats sit straight on the scene on the other half, in a column that scrolls down through the whole breakdown (the game, the reasons, the series, the opponent, every projected player). The other player stays gone until Home or the switch.
-- **Verdict:** "You're right." or "Not this time.", with why: the model's chance for the pick (and which team it likes), or the final score.
+- **You against the model:** your pick beside the model's. Before the final it only says whether you agree; the final score decides who was right.
 - **Team numbers** (the picked team first): record, home and away records, last 10, streak, rest (days off, back-to-back), points scored and allowed per game, average margin. Worked out from the season's finished games before this one (`lib/team-stats.ts`).
 - **The game:** the model's win probability for both teams (split bar), the simple Elo baseline, the model's top reasons (factor copy), the projected score, the season series, the tip-off time.
 - **Projected score** (Phase 18): the projected final score from separate margin and total models, from the viewed team's side ("Projected score: SAS 122, UTA 106."), with the margin ("SAS by 16", or "Even" under one point) and the total; the real score beside it once final. Worded as "projected score" and "margin", never as betting lines.

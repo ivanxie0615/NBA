@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { BallMark } from "@/components/ball-mark";
+import { useScene } from "@/lib/scene-store";
 
 const LINKS = [
   { href: "/", label: "Predict" },
@@ -27,6 +28,9 @@ export function SiteNavFallback() {
 
 function NavBar({ pathname }: { pathname: string | null }) {
   const [open, setOpen] = useState(false);
+  // On home the results screen puts its own Home button in the mark's corner.
+  const results = useScene((s) => s.phase === "results");
+  const home = pathname === "/" || pathname === "/dev/home";
   const isActive = (href: string) =>
     pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -34,7 +38,7 @@ function NavBar({ pathname }: { pathname: string | null }) {
     // Other pages scroll under the nav, so it gets a dark glass backing there; the home page doesn't scroll.
     <header
       className={`fixed inset-x-0 top-0 z-40 ${
-        pathname !== null && pathname !== "/"
+        pathname !== null && !home
           ? "bg-background/75 backdrop-blur-md"
           // Home: only the links take clicks, so the results screen's Home button can share the row.
           : "pointer-events-none [&_nav>*]:pointer-events-auto"
@@ -44,14 +48,13 @@ function NavBar({ pathname }: { pathname: string | null }) {
         aria-label="Main"
         className="mx-auto flex h-14 max-w-[1600px] items-center justify-between px-4 sm:px-6"
       >
-        {/* The mark on other pages; none on the home page (or while the path streams in). */}
-        {pathname !== null && pathname !== "/" ? (
+        {home && results ? (
+          <span />
+        ) : (
           <Link href="/" aria-label="NBA Game Predictor, home" className="group flex items-center">
             {/* The site's mark, no name; it spins up like a ball on hover. */}
             <BallMark className="size-6 text-foreground transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:rotate-[200deg]" />
           </Link>
-        ) : (
-          <span />
         )}
         <button
           type="button"

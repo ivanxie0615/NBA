@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { SceneHost } from "@/components/scene/scene-host";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useIntro } from "@/lib/intro";
 import { useScene } from "@/lib/scene-store";
 import { dayLabel } from "@/lib/dates";
 import { defaultGame, pickBlocker, type Slate } from "@/lib/slate";
@@ -18,6 +19,7 @@ import "./home.css";
 // Phase timings for the 2D fallback, which has no cinematic.
 const REVEAL_MS = 700;
 const SHOT_MS = 900;
+const SETTLE_MS = 0;
 const RETURN_MS = 400;
 
 /** "Wednesday, November 19" */
@@ -27,8 +29,11 @@ function longDate(day: string) {
   }).format(new Date(`${day}T12:00:00Z`)); // prettier-ignore
 }
 
+/** This page's address with the game in it (the dev preview lives at another path). */
 function urlFor(gameId: string) {
-  return `/?game=${gameId}`;
+  const params = new URLSearchParams(window.location.search);
+  params.set("game", gameId);
+  return `${window.location.pathname}?${params}`;
 }
 
 export function HomeExperience({
@@ -42,6 +47,8 @@ export function HomeExperience({
 }) {
   const reducedMotion = useReducedMotion();
   const { phase, gameId, pick, viewing, send, reset, setInstantResults, cinematic } = useScene();
+  const intro = useIntro((s) => s.stage);
+  const plainIntro = useIntro((s) => s.plain);
   // No games today: the visitor can ask for the next game day instead.
   const [showNext, setShowNext] = useState(false);
   const day = showNext && slate.next ? slate.next.day : slate.today;
@@ -61,7 +68,7 @@ export function HomeExperience({
   useEffect(() => {
     if (cinematic) return;
     const next = { revealing: ["revealDone", REVEAL_MS], shooting: ["shotDone", SHOT_MS],
-                   returning: ["returned", RETURN_MS] } as const;  // prettier-ignore
+                   settling: ["settled", SETTLE_MS], returning: ["returned", RETURN_MS] } as const;  // prettier-ignore
     if (!(phase in next)) return;
     const [type, ms] = next[phase as keyof typeof next];
     const id = window.setTimeout(() => send({ type }), ms);
@@ -110,14 +117,21 @@ export function HomeExperience({
   };
 
   const blocker = game ? pickBlocker(game) : null;
-  const animating = phase === "revealing" || phase === "shooting";
+  const skippable = phase === "revealing" || phase === "shooting";
+  const animating = skippable || phase === "settling";
   const dayName = dayLabel(day, slate.today);
   const heading = dayName === "Tonight" ? "Today's games" : `${dayName} games`;
   const onPick = blocker ? undefined : (side: "home" | "away") => send({ type: "predict", pick: side });
 
   return (
-    <main id="main" data-room className="relative h-svh min-h-[560px] overflow-hidden bg-background">
-      <div className="absolute inset-0">
+    <main
+      id="main"
+      data-room
+      data-intro={intro}
+      data-plain={plainIntro || undefined}
+      className="relative h-svh min-h-[560px] overflow-hidden bg-background"
+    >
+      <div data-scene className="absolute inset-0">
         <SceneHost
           game={game}
           phase={phase}
@@ -131,12 +145,13 @@ export function HomeExperience({
       {game ? (
         <div data-lens className="pointer-events-none absolute inset-0 z-10 flex flex-col pt-14 pb-5">
           {/* The names fade as the camera moves in and come back with the home shot. */}
-          <div className={`transition-opacity duration-500 ${phase === "idle" ? "" : "opacity-0 delay-300"}`}>
+          <div data-draw className={`transition-opacity duration-500 ${phase === "idle" ? "" : "opacity-0 delay-300"}`}>
             <MatchupHeader game={game} today={slate.today} />
           </div>
           {/* Team names over each player (centered, so the columns are too). They're also the
               keyboard and touch way to pick: focusing one highlights its player. */}
           <div
+            data-draw
             className={`mx-auto mt-2 grid w-full max-w-[1100px] grid-cols-2 gap-4 px-4 transition-opacity duration-500 sm:px-10 ${
               phase === "idle" ? "" : "invisible opacity-0 delay-300"
             }`}
@@ -145,24 +160,32 @@ export function HomeExperience({
             <TeamLabel team={game.home} side="home" neutral={game.isNeutral} onPick={onPick} />
           </div>
           <div className="flex-1" />
-          <div className="flex flex-col items-center gap-2 px-4">
+          <div data-draw className="flex flex-col items-center gap-2 px-4">
             {animating ? (
               <div className="cinematic-progress" role="progressbar" aria-label="Playing your pick" />
             ) : phase === "idle" ? (
-              <p className="pick-hint">
-                {blocker ?? (
-                  <>
-                    <span className="pick-hint__mouse">Click a player to pick who wins</span>
-                    <span className="pick-hint__touch">Tap a player to pick who wins</span>
-                  </>
+              <div className="pick-note">
+                {/* Who the visitor is playing against. */}
+                {!blocker && game.prediction && (
+                  <p className="pick-versus">
+                    The model has made its pick. <b>Who&apos;s yours?</b>
+                  </p>
                 )}
-              </p>
+                <p className="pick-hint">
+                  {blocker ?? (
+                    <>
+                      <span className="pick-hint__mouse">Click a player to pick who wins</span>
+                      <span className="pick-hint__touch">Tap a player to pick who wins</span>
+                    </>
+                  )}
+                </p>
+              </div>
             ) : null}
           </div>
         </div>
       ) : (
         <div className="absolute inset-0 grid place-items-center px-6">
-          <div className="max-w-md text-center">
+          <div data-draw className="max-w-md text-center">
             <p className="eyebrow">{longDate(slate.today)}</p>
             <h1 className="mt-3 font-display text-4xl leading-none font-extrabold uppercase sm:text-6xl">
               No games today.
@@ -194,7 +217,7 @@ export function HomeExperience({
         />
       )}
 
-      {animating && (
+      {skippable && (
         <button type="button" onClick={() => send({ type: "skip" })} className="skip-button">
           Skip <kbd aria-hidden>Esc</kbd>
         </button>

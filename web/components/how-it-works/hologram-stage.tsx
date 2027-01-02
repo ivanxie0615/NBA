@@ -16,7 +16,7 @@ const HologramCanvas = dynamic(() => import("./hologram-canvas"), { ssr: false }
 function Loading() {
   return (
     <div className="story-holo__loading">
-      <ArenaLoader label="Loading the hologram" backdrop={false} />
+      <ArenaLoader />
     </div>
   );
 }

@@ -580,5 +580,24 @@ Notes:
 - First night on prod, checked with 12 of 15 games final and 3 on: all 15 charts on `live-v2`, final scores right. Replaying the 12 with the prod model gives the stored charts only with who's on the floor (average gap at most 0.0005; 0.003 to 0.028 without), so the lineups were used. 3 of about 190 players' final live lines differ from the box score by one rebound or assist, most likely corrections after the final update.
 - No migration.
 
+## Phase 26: The shot, the loading screen and the cursor
+The user's requests, 2026-12-31.
+
+- [x] The camera stops as the ball is released, and the player stays on the screen throughout
+- [x] A dramatic shot trail, thick at the hand and thin at the rim
+- [x] Every make is a swish
+- [x] Stats fade in one at a time once the camera stops on him
+- [x] New loading screen and curtain, with the drawing's outlines chosen (Lines, out of four)
+- [x] The cursor only turns red, never grows
+- [x] The user picked how the color comes in: develop, out of six endings; the others are deleted
+- [x] "The model has made its pick. Who's yours?" on the home page
+- [x] The face-off on the results screen (the user kept it, 2027-01-01)
+- [ ] Before a final the shot still goes in or misses by the model's pick; decide if that should change
+
+Notes:
+- The shot's problem was timing, not the motion: the camera kept drifting through the flight and the shot started after the swing looked finished. Mixamo still has no jump shot, so the shot stays in code.
+- `web/public/dev-tmp/player_hq.glb` has the same 31,111 triangles as the live player, so it can only differ in textures. A better-looking player needs a new mesh, rigged to the same skeleton.
+- `PerformanceMonitor` can drop post-processing (the glow) on a desktop holding about 60 fps, after its density steps go back and forth. Seen on the development machine; not changed.
+
 ## Later ideas
 - (none yet)

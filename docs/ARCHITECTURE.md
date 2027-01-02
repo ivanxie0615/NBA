@@ -329,7 +329,7 @@ Next.js 16 with **Cache Components** (`cacheComponents: true`): route-segment `r
 
 ### Scene state machine (zustand)
 ```ts
-type Phase = 'loading' | 'idle' | 'revealing' | 'shooting' | 'results' | 'returning';
+type Phase = 'loading' | 'idle' | 'revealing' | 'shooting' | 'settling' | 'results' | 'returning';
 interface SceneState {
   phase: Phase;
   game: SlateGame;           // selected
@@ -341,7 +341,7 @@ interface SceneState {
   selectGame(id: string): void; // only allowed in idle/results
 }
 ```
-As built: `lib/scene-store.ts` holds `phase`, `gameId`, `pick` and `viewing` (whose numbers the results screen shows) and `instantResults`, with a pure `transition(state, event)` (events: predict with the picked side, view, revealDone, shotDone, skip, back, returned, select), plus UI-only `hover` and a `cinematic` flag. `components/scene/matchup.tsx` watches `phase` and owns one GSAP timeline per prediction: it moves the camera (through `camera-override.ts`, which the camera rig blends toward), turns the picked player, switches his clips, flies the ball on `lib/shot-path.ts` (in or out by `verdict`), frames the viewed team on the results screen, and sends `revealDone`/`shotDone`/`returned` itself. Skip seeks the timeline to its `results` label. When the 3D scene isn't mounted (2D fallback), `cinematic` is false and the home page advances the phases on short timers.
+As built: `lib/scene-store.ts` holds `phase`, `gameId`, `pick` and `viewing` (whose numbers the results screen shows) and `instantResults`, with a pure `transition(state, event)` (events: predict with the picked side, view, revealDone, shotDone, skip, back, returned, select), plus UI-only `hover` and a `cinematic` flag. `components/scene/matchup.tsx` watches `phase` and owns one GSAP timeline per prediction: it moves the camera (through `camera-override.ts`, which the camera rig blends toward), turns the picked player, switches his clips, flies the ball on `lib/shot-path.ts` (in or out by `verdict`), frames the viewed team on the results screen, and sends `revealDone`/`shotDone`/`settled`/`returned` itself. `settling` is the camera's move back to the player: `shotDone` and skip both lead to it, and `settled` opens the results. The loading curtain and drawing have their own small store (`lib/intro.ts`). When the 3D scene isn't mounted (2D fallback), `cinematic` is false and the home page advances the phases on short timers.
 
 ### Staying on Neon's free plan
 

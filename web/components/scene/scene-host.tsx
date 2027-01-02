@@ -1,21 +1,23 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, type ReactNode, useSyncExternalStore } from "react";
+import { Component, type ReactNode, useEffect, useSyncExternalStore } from "react";
 
-import { ArenaLoader } from "@/components/arena-loader";
+import { useIntro } from "@/lib/intro";
 import { detectWebGL } from "@/lib/webgl";
 
 import type { ArenaSceneProps } from "./arena-scene";
 import { Fallback2D } from "./fallback-2d";
 
-function Loader() {
-  return (
-    <ArenaLoader label="Setting up the arena" />
-  );
-}
+// The curtain (components/home/curtain.tsx) covers the page until the scene is ready.
+const ArenaScene = dynamic(() => import("./arena-scene"), { ssr: false });
 
-const ArenaScene = dynamic(() => import("./arena-scene"), { ssr: false, loading: Loader });
+/** The 2D version has nothing to wait for. */
+function Flat({ children }: { children: ReactNode }) {
+  const markReady = useIntro((s) => s.markReady);
+  useEffect(() => markReady(true), [markReady]);
+  return children;
+}
 
 const noop = () => () => {};
 
@@ -32,8 +34,12 @@ class SceneErrorBoundary extends Component<{ fallback: ReactNode; children: Reac
 /** The 3D arena, or 2D team panels when WebGL is unavailable or the scene crashes (PRD F8). */
 export function SceneHost(props: ArenaSceneProps) {
   const webgl = useSyncExternalStore<boolean | null>(noop, detectWebGL, () => null);
-  const fallback = <Fallback2D game={props.game} winner={props.phase === "idle" ? null : props.pick} />;
-  if (webgl === null) return <Loader />;
+  const fallback = (
+    <Flat>
+      <Fallback2D game={props.game} winner={props.phase === "idle" ? null : props.pick} />
+    </Flat>
+  );
+  if (webgl === null) return null;
   if (!webgl) return fallback;
   return (
     <SceneErrorBoundary fallback={fallback}>

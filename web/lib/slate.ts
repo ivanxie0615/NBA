@@ -129,3 +129,35 @@ export function verdict(game: SlateGame, pick: Side): Verdict | null {
   const model = predictedWinner(game);
   return model ? { right: model === pick, judgedBy: "model" } : null;
 }
+
+/** The visitor's pick beside the model's (the results screen's face-off). */
+export interface FaceOff {
+  model: Side;
+  /** The model's chance for its own pick. */
+  modelP: number;
+  same: boolean;
+  /** Who was right, once the game is over; null until then. */
+  right: { you: boolean; model: boolean } | null;
+  headline: string;
+}
+
+/** You against the model; null when there's no prediction to play against. */
+export function faceOff(game: SlateGame, pick: Side): FaceOff | null {
+  const model = predictedWinner(game);
+  if (!model) return null;
+  const same = model === pick;
+  const actual = actualWinner(game);
+  const right = actual && { you: actual === pick, model: actual === model };
+  const headline = !right
+    ? same
+      ? "Same pick."
+      : "You vs. the model."
+    : same
+      ? right.you
+        ? "You both got it."
+        : "You both missed."
+      : right.you
+        ? "You beat the model."
+        : "The model wins.";
+  return { model, modelP: winProb(game, model)!, same, right, headline };
+}

@@ -79,15 +79,43 @@
   }
 }
 
-/* Under the players while waiting for a pick. */
+/* Under the players while waiting for a pick: who you're up against, then what to do. */
+.pick-note {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+}
+/* A soft pool of shade, so it reads over any team's floor. */
+.pick-note::before {
+  content: "";
+  position: absolute;
+  inset: -2.2rem -5rem -2.5rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(2, 4, 10, 0.88) 30%, rgba(2, 4, 10, 0.6) 62%, transparent);
+}
+.pick-versus {
+  margin-bottom: 0.45rem;
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1.15;
+  color: var(--text);
+  text-shadow: 0 1px 12px rgba(2, 4, 10, 0.95), 0 0 3px rgba(2, 4, 10, 0.8);
+}
+.pick-versus b {
+  font-weight: 850;
+  color: var(--red-hi);
+  white-space: nowrap;
+}
 .pick-hint {
   max-width: 22rem;
+  margin-inline: auto;
   text-align: center;
   font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-size: 0.7rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: rgba(243, 246, 252, 0.8);
 }
 .pick-hint__touch {
   display: none;

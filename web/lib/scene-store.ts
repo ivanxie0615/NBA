@@ -2,10 +2,11 @@ import { create } from "zustand";
 
 /**
  * Scene state machine (docs/ARCHITECTURE.md section 5). The 3D scene's GSAP cinematic drives
- * revealing -> shooting -> results and returning -> idle; without it (2D fallback) the home page
- * advances them with short timers.
+ * revealing -> shooting -> settling -> results and returning -> idle; without it (2D fallback) the
+ * home page advances them with short timers. Settling is the camera's move back to the player: the
+ * results open the moment it stops.
  */
-export type Phase = "idle" | "revealing" | "shooting" | "results" | "returning";
+export type Phase = "idle" | "revealing" | "shooting" | "settling" | "results" | "returning";
 export type Side = "home" | "away";
 
 export type SceneEvent =
@@ -15,6 +16,7 @@ export type SceneEvent =
   | { type: "view"; side: Side }
   | { type: "revealDone" }
   | { type: "shotDone" }
+  | { type: "settled" }
   | { type: "skip" }
   | { type: "back" }
   | { type: "returned" }
@@ -46,10 +48,12 @@ export function transition(state: SceneData, event: SceneEvent): SceneData {
     case "revealDone":
       return state.phase === "revealing" ? { ...state, phase: "shooting" } : state;
     case "shotDone":
-      return state.phase === "shooting" ? { ...state, phase: "results" } : state;
+      return state.phase === "shooting" ? { ...state, phase: "settling" } : state;
+    case "settled":
+      return state.phase === "settling" ? { ...state, phase: "results" } : state;
     case "skip":
       return state.phase === "revealing" || state.phase === "shooting"
-        ? { ...state, phase: "results" }
+        ? { ...state, phase: "settling" }
         : state;
     case "back":
       if (state.phase !== "results") return state;

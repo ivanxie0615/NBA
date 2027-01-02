@@ -3,11 +3,12 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
-import type { BloomEffect as BloomEffectType } from "postprocessing";
+import { type BloomEffect as BloomEffectType, EffectPass } from "postprocessing";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+import { DRAW_S, useIntro } from "@/lib/intro";
 import { frameCamera } from "@/lib/scene-framing";
 import { hologramMatchup } from "@/lib/team-colors";
 import { requireTeam } from "@/lib/teams";
@@ -15,6 +16,7 @@ import type { Phase } from "@/lib/scene-store";
 import type { Side, SlateGame } from "@/lib/slate";
 
 import { cameraOverride } from "./camera-override";
+import { IntroEffect } from "./intro-effect";
 import { LensEffect } from "./lens-effect";
 import { Arena, type ArenaTeams } from "./arena";
 import { Matchup } from "./matchup";
@@ -127,6 +129,20 @@ function CompileFirst() {
       live = false;
     };
   }, [gl, scene, camera, setFrameloop]);
+  return null;
+}
+
+/** Lets the curtain go up (lib/intro.ts) once the scene is really running: a few frames drawn after
+ * everything compiled and the reflections, which cost a hitch, are in. */
+function SignalReady({ plain }: { plain: boolean }) {
+  const markReady = useIntro((s) => s.markReady);
+  const frames = useRef(0);
+  const waited = useRef(0);
+  useFrame(({ scene }, dt) => {
+    waited.current += Math.min(dt, 0.1);
+    if (!scene.environment && waited.current < 2) return;
+    if (++frames.current === 4) markReady(plain);
+  });
   return null;
 }
 
@@ -250,19 +266,43 @@ function Stage({ game, phase, pick, viewing, pickable, reducedMotion, post }: Ar
         )}
         {/* After the players, so it compiles their hologram materials (a new game brings new ones). */}
         {game && <CompileFirst key={game.gameId} />}
+        <SignalReady plain={post === "off"} />
       </Suspense>
 
       {/* Phones start without post-processing; slow devices drop it (ArenaScene below). */}
-      {post !== "off" && <Post fadeIn={post === "fade-in"} lens={!reducedMotion} />}
+      {post !== "off" && <Post fadeIn={post === "fade-in"} lens={!reducedMotion} glow={teams && { home: teams.home.glow, away: teams.away.glow }} />}
     </>
   );
 }
 
 const BLOOM = 1.05;
 
+function switchPass(pass: EffectPass, on: boolean) {
+  pass.enabled = on;
+}
+
 /** Bloom and vignette. ``fadeIn`` eases the bloom up from nothing, so turning it on mid-session
  * reads as the glow warming up rather than popping in. */
-function Post({ fadeIn, lens: withLens }: { fadeIn: boolean; lens: boolean }) {
+function Post({ fadeIn, lens: withLens, glow }: { fadeIn: boolean; lens: boolean; glow: { home: string; away: string } | null }) {
+  // The opening's drawing (intro-effect.ts), in a pass of its own (merged with the bloom, the glow
+  // would be added on top of it), switched off once the scene is drawn.
+  const sceneCamera = useThree((s) => s.camera);
+  const { intro, introPass } = useMemo(() => {
+    const effect = new IntroEffect();
+    return { intro: effect, introPass: new EffectPass(sceneCamera, effect) };
+  }, [sceneCamera]);
+  useEffect(() => () => introPass.dispose(), [introPass]);
+  useEffect(() => {
+    if (glow) intro.tint(glow.home, glow.away);
+  }, [intro, glow]);
+  useFrame(({ camera, size, viewport }) => {
+    const { stage, drawingSince } = useIntro.getState();
+    const on = stage !== "done";
+    switchPass(introPass, on);
+    if (!on) return;
+    const progress = stage === "drawing" ? (performance.now() - drawingSince) / (DRAW_S * 1000) : 0;
+    intro.draw(Math.min(1, progress), camera, size.width * viewport.dpr, size.height * viewport.dpr);
+  });
   // The cursor lens (lens-effect.ts): on while the cursor moves over the scene, gone a second after it stops.
   const lens = useMemo(() => new LensEffect(), []);
   useEffect(() => () => lens.dispose(), [lens]);
@@ -292,6 +332,8 @@ function Post({ fadeIn, lens: withLens }: { fadeIn: boolean; lens: boolean }) {
     <EffectComposer multisampling={0}>
       <Bloom ref={bloom} mipmapBlur intensity={start} luminanceThreshold={0.66} luminanceSmoothing={0.12} radius={0.72} />
       <Vignette offset={0.3} darkness={0.7} />
+      {/* Before the lens: the last pass is the one that draws to the screen, so it must stay on. */}
+      <primitive object={introPass} dispose={null} />
       <primitive object={lens} dispose={null} />
     </EffectComposer>
   );
@@ -355,6 +397,7 @@ export default function ArenaScene(props: ArenaSceneProps) {
           health.current.declined = true;
           setDpr(1);
           setPost("off");
+          useIntro.setState({ plain: true });
         }}
       />
       {phone && <FrameCounter onFrame={countFrame} />}

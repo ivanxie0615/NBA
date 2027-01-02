@@ -6,8 +6,8 @@ import { ArenaLoader } from "@/components/arena-loader";
 export default function LoaderPage() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
-    <main className="h-svh">
-      <ArenaLoader label="Loading tonight's games" />
+    <main className="curtain" style={{ zIndex: 50 }}>
+      <ArenaLoader />
     </main>
   );
 }

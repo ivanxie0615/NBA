@@ -4,19 +4,17 @@
  * The two players at center court, picking by clicking a player, and the pick's cinematic
  * (DESIGN.md section 4), one GSAP timeline per pick:
  *
- *   the other player fades out while the camera swings round the picked one, in one
- *   continuous move (an orbit about his feet with a gentle pull-back at its midpoint, after the
- *   lions-share site's screen changes, flowing into a slow drift toward the rim) to a side-on shot: him in one half of the frame, the real basket at
- *   that end of the court in the other (pick the left player and the view swings right, the right
- *   one and it swings left) -> he turns to the basket and the hoop lights up -> jump shot, the
- *   ball leaves his hands at the release frame -> it goes in if the pick is right (swish / back
- *   iron / rattle by confidence) or misses if it's wrong (rim out / off the front), the camera
- *   easing in as it flies -> flash and sparks on a make, a head shake on a miss -> he turns back,
- *   the other player returns, the camera settles on him -> results. On the results screen the
- *   camera frames whichever team is being viewed.
+ *   the other player fades out while the camera swings round the picked one; he turns to the real
+ *   basket at the far end, gathers, jumps and shoots inside that same move, and the camera comes to
+ *   rest at the instant the ball leaves his hand -> it holds dead still while the ball flies, its
+ *   arc drawn behind it -> a swish if the pick is right, a miss if it's wrong -> he reacts and
+ *   turns back as the camera comes round to his close-up, never leaving the frame
+ *   (lib/shot-camera.ts) -> the moment it stops, the results. On the results screen the camera
+ *   frames whichever team is being viewed.
  *
- * The timeline sends the scene store's events (revealDone at the shot, shotDone at results), so
- * the page's UI follows it. Skip/Esc jump it to the results label; Home plays the return.
+ * The timeline sends the scene store's events (revealDone at the shot, shotDone as the camera heads
+ * back, settled when it stops), so the page's UI follows it. Skip/Esc go straight to the move back,
+ * from wherever the camera is; Home plays the return.
  */
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
@@ -25,6 +23,7 @@ import * as THREE from "three";
 
 import { CLIPS, HAND_BONE, JUMPSHOT_RELEASE_TIME } from "@/lib/scene-config";
 import { type Phase, type Side, useScene } from "@/lib/scene-store";
+import { flightFraming, framingOf, type Pose, type ShotCamera, shotCameraAt } from "@/lib/shot-camera";
 import { pickShot, shotPath, type ShotPath } from "@/lib/shot-path";
 import { type SlateGame, verdict, winProb } from "@/lib/slate";
 import { hologramMatchup } from "@/lib/team-colors";
@@ -39,12 +38,17 @@ import { Player } from "./player";
 const LEFT_HAND_BONE = "mixamorigLeftHand";
 /** The middle fingers' second joints: the ball sits on the fingers, not at the wrists. */
 const FINGERS = ["mixamorigLeftHandMiddle2", "mixamorigRightHandMiddle2"] as const;
-/** Timeline marks, in seconds (DESIGN.md section 4). */
-const T = { vanish: 0.05, swing: 0.05, swingFor: 0.95, turn: 0.3, hoop: 0.45, shot: 1.0 };
-/** The swing's midpoint: how far the camera pulls back (share of its distance), rises (m) and widens (deg). */
-const SWING = { pull: 0.15, rise: 0.35, fov: 3 };
-/** How long the camera takes to settle on the results shot after the shot is decided. */
-const HERO_S = 0.85;
+/**
+ * Timeline marks, in seconds from the click (DESIGN.md section 4). The turn, the jump shot and the
+ * camera's swing all overlap; the swing ends at the release (``shot`` + JUMPSHOT_RELEASE_TIME).
+ */
+const T = { turn: 0.08, turnFor: 0.75, hoop: 0.3, shot: 0.55 };
+/** After the shot is decided: when he reacts, when the camera heads back, and how long that takes. */
+const REACT_S = 0.12;
+const BACK_S = 0.35;
+const BACK_FOR = 1.05;
+/** The move back after Skip. */
+const SKIP_BACK_FOR = 0.8;
 const HERO_FOV = 32;
 /** Hover: how much a player grows, and how far (m) he steps toward the camera. */
 const HOVER_SCALE = 0.035;
@@ -60,100 +64,18 @@ interface Run {
   rim: THREE.Vector3;
   path: ShotPath | null;
   flight: { t: number };
+  /** How much of the arc is drawn: from ``tail`` to ``head``, 0 to 1. */
+  arc: { head: number; tail: number };
   ball: { scale: number };
   hoop: { opacity: number };
   /** Eased hover amount per side, 0 to 1 (he grows and steps toward the camera). */
   grow: Record<Side, number>;
 }
 
-/** A camera pose in polar form about a pivot on the floor: angle from +z, horizontal radius, height (and its target's). */
-interface Polar {
-  a: number;
-  r: number;
-  y: number;
-  ta: number;
-  tr: number;
-  ty: number;
-  fov: number;
-}
-
-function toPolar(pivot: THREE.Vector3, pos: THREE.Vector3, tgt: THREE.Vector3, fov: number): Polar {
-  const p = pos.clone().sub(pivot);
-  const t = tgt.clone().sub(pivot);
-  return { a: Math.atan2(p.x, p.z), r: Math.hypot(p.x, p.z), y: p.y, ta: Math.atan2(t.x, t.z), tr: Math.hypot(t.x, t.z), ty: t.y, fov };
-}
-
-/** The signed shortest turn from angle a to b. */
-const turnTo = (a: number, b: number) => THREE.MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
-
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-/** Cosine ease in and out: starts and ends at rest, no sudden change in speed anywhere. */
-const smooth = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(x));
-/** Eases in over the first second, then keeps a steady speed: the drift never stops abruptly. */
-const ramp = (t: number) => (t <= 0 ? 0 : t < 1 ? (t * t) / 2 : t - 0.5);
-
-interface ShotCamera {
-  pivot: THREE.Vector3;
-  A: Polar;
-  B: Polar;
-  startTgt: THREE.Vector3;
-  view: { position: THREE.Vector3; target: THREE.Vector3; fov: number };
-  rim: THREE.Vector3;
-  hero: { position: THREE.Vector3; target: THREE.Vector3 };
-  /** Seconds: when the swing starts, how long it takes, when the drift starts, when the results shot begins. */
-  swingAt: number;
-  swingFor: number;
-  driftAt: number;
-  heroAt: number;
-}
-
-const tmpPos = new THREE.Vector3();
-const tmpTgt = new THREE.Vector3();
-const toRim = new THREE.Vector3();
-
-/**
- * The whole shot's camera as one path in time, so it never stops and starts: it swings round the
- * shooter's feet from the home framing to the side-on shot (angles turning the short way, a gentle
- * pull-back and rise at the midpoint), then, before the swing has quite finished, drifts slowly on
- * toward the rim while the ball flies, and finally blends into the results shot while still
- * drifting. Every part eases in and out, and they overlap, so the speed never jumps.
- */
-function placeShotCamera(c: ShotCamera, t: number) {
-  const lerp = THREE.MathUtils.lerp;
-  const { A, B, pivot } = c;
-  const k = smooth((t - c.swingAt) / c.swingFor);
-  const bump = Math.sin(Math.PI * k);
-  const a = A.a + turnTo(A.a, B.a) * k;
-  const r = lerp(A.r, B.r, k) * (1 + SWING.pull * bump);
-  tmpPos.set(pivot.x + Math.sin(a) * r, pivot.y + lerp(A.y, B.y, k) + SWING.rise * bump, pivot.z + Math.cos(a) * r);
-  tmpTgt.lerpVectors(c.startTgt, c.view.target, k);
-  tmpTgt.y += SWING.rise * 0.5 * bump;
-  let fov = lerp(A.fov, B.fov, k) + SWING.fov * bump;
-  // The drift: toward the rim, a few tens of centimeters a second, the view leaning to the rim.
-  const d = ramp(t - c.driftAt);
-  toRim.copy(c.rim).sub(tmpPos).setY(0).normalize();
-  tmpPos.addScaledVector(toRim, 0.22 * d);
-  tmpTgt.lerp(c.rim, Math.min(0.15, 0.025 * d));
-  fov -= Math.min(4, 0.6 * d);
-  // The results shot, blended in over HERO_S.
-  const h = smooth((t - c.heroAt) / HERO_S);
-  const o = cameraOverride;
-  o.position.lerpVectors(tmpPos, c.hero.position, h);
-  o.target.lerpVectors(tmpTgt, c.hero.target, h);
-  o.fov = lerp(fov, HERO_FOV, h);
-}
-
-/**
- * The side-on shot: the shooter (feet at ``feet``) in one half of the frame, the rim in the other.
- * ``side`` is -1 for the left player (the camera stands behind his left shoulder and looks right,
- * down the court) and +1 for the right one. Solved for a 16:10 screen and for a phone.
- */
-function shotView(feet: THREE.Vector3, rim: THREE.Vector3, side: number, aspect: number) {
-  const portrait = aspect < 1;
-  const offset = portrait ? new THREE.Vector3(side * 5.75, 2.4, 1.0) : new THREE.Vector3(side * 3.25, 2.0, 3.25);
-  const position = feet.clone().add(offset);
-  const target = new THREE.Vector3(feet.x + (rim.x - feet.x) * 0.2, 1.0 + (rim.y - 1.0) * 0.2, 0);
-  return { position, target, fov: portrait ? 50 : 46 };
+/** Where the camera is right now (it may be drifting with the pointer). */
+function currentPose(camera: THREE.PerspectiveCamera): Pose {
+  const position = camera.position.clone();
+  return { position, target: camera.getWorldDirection(new THREE.Vector3()).add(position), fov: camera.fov };
 }
 
 /**
@@ -161,16 +83,16 @@ function shotView(feet: THREE.Vector3, rim: THREE.Vector3, side: number, aspect:
  * filling his half of the screen, the stats on the other half. Phones: his upper body in the top
  * half, the stats scrolling below.
  */
-function heroShot(sideX: number, wx: number, aspect: number) {
+function heroShot(sideX: number, wx: number, aspect: number): Pose {
   if (aspect < 1) {
-    return { position: new THREE.Vector3(wx, 1.95, 3.9), target: new THREE.Vector3(wx, 1.2, 0) };
+    return { position: new THREE.Vector3(wx, 1.95, 3.9), target: new THREE.Vector3(wx, 1.2, 0), fov: HERO_FOV };
   }
   const distance = 2.7;
   const halfWidth = distance * Math.tan(((HERO_FOV / 2) * Math.PI) / 180) * aspect;
   // Near his edge, about a fifth of the way across, so the results' numbers get the rest of the
   // screen (--stage in components/home/results-view.css).
   const x = wx - sideX * halfWidth * 0.6;
-  return { position: new THREE.Vector3(x, 1.5, distance), target: new THREE.Vector3(x, 1.4, 0) };
+  return { position: new THREE.Vector3(x, 1.5, distance), target: new THREE.Vector3(x, 1.4, 0), fov: HERO_FOV };
 }
 
 export function Matchup({
@@ -232,6 +154,7 @@ export function Matchup({
     rim: new THREE.Vector3(),
     path: null,
     flight: { t: 0 },
+    arc: { head: 0, tail: 0 },
     ball: { scale: 0 },
     hoop: { opacity: 0 },
     grow: { away: 0, home: 0 },
@@ -341,53 +264,36 @@ export function Matchup({
       // A long shot: more time in the air and a higher arc than a two.
       const distance = Math.abs(r.rim.x - feet.x);
       const flightS = 0.95 + Math.max(0, distance - 6.8) * 0.07;
-      const apexM = 2.5 + Math.max(0, distance - 6.8) * 0.2;
+      const apexM = 2.5 + Math.max(0, distance - 6.8) * 0.1;
       // Durations depend only on the outcome and the flight; the real path is computed at release.
       const plan = shotPath(r.rim, r.rim, outcome, flightS, apexM);
       const colors = [shooter.color, shooter.jersey.trim];
-
-      // Start from exactly where the home camera is, then swing round him to the side-on shot.
-      const o = cameraOverride;
-      const cam = camera as THREE.PerspectiveCamera;
-      const startPos = cam.position.clone();
-      const forward = cam.getWorldDirection(new THREE.Vector3());
-      const startTgt = startPos.clone().addScaledVector(forward, Math.abs(startPos.z / (forward.z || -1)));
-      o.position.copy(startPos);
-      o.target.copy(startTgt);
-      o.fov = cam.fov;
-      o.weight = 1;
-      const view = shotView(feet, r.rim, shooter.x, aspect);
-      const A = toPolar(feet, startPos, startTgt, cam.fov);
-      const B = toPolar(feet, view.position, view.target, view.fov);
-      const hero = heroShot(shooter.x, wx, aspect);
       const showHoop = (opacity: number, duration: number, at: gsap.Position, tl: gsap.core.Timeline) =>
         tl.to(r.hoop, { opacity, duration, onUpdate: () => hoop.current?.setOpacity(r.hoop.opacity) }, at);
+      const drawArc = () => trail.current?.set(r.arc.head, r.arc.tail);
 
       const release = T.shot + JUMPSHOT_RELEASE_TIME;
       const decided = release + plan.decidedAt;
-      const resultsAt = decided + 0.55;
-      // One clock drives the camera for the whole shot (placeShotCamera), so it moves as one piece.
-      const path: ShotCamera = {
-        pivot: feet,
-        A,
-        B,
-        startTgt,
-        view,
-        rim: r.rim.clone(),
-        hero,
-        swingAt: T.swing,
-        swingFor: T.swingFor,
-        driftAt: T.swing + T.swingFor * 0.65,
-        heroAt: resultsAt,
+      const back = decided + BACK_S;
+      // One clock drives the camera for the whole shot, starting from exactly where it is now.
+      const shot: ShotCamera = {
+        feet,
+        aspect,
+        from: framingOf(feet, currentPose(camera as THREE.PerspectiveCamera), aspect),
+        flight: flightFraming(feet, r.rim, shooter.x, aspect),
+        close: framingOf(feet, heroShot(shooter.x, wx, aspect), aspect),
+        swingAt: 0,
+        releaseAt: release,
+        backAt: back,
+        backFor: BACK_FOR,
       };
+      shotCameraAt(shot, 0, cameraOverride);
+      cameraOverride.weight = 1;
       const clock = { t: 0 };
-      const camEnd = resultsAt + HERO_S;
+      const camEnd = back + BACK_FOR;
       const tl = gsap.timeline();
-      tl.addLabel("reveal", 0)
-        .to(clock, { t: camEnd, duration: camEnd, ease: "none", onUpdate: () => placeShotCamera(path, clock.t) }, 0)
-        .to(spin.rotation, { y: faceYaw, duration: 0.6, ease: "sine.inOut" }, T.turn);
-      showHoop(1, 0.4, T.hoop, tl)
-        .addLabel("shot", T.shot)
+      tl.to(clock, { t: camEnd, duration: camEnd, ease: "none", onUpdate: () => void shotCameraAt(shot, clock.t, cameraOverride) }, 0)
+        .to(spin.rotation, { y: faceYaw, duration: T.turnFor, ease: "sine.inOut" }, T.turn)
         .call(
           () => {
             send({ type: "revealDone" });
@@ -396,21 +302,24 @@ export function Matchup({
             if (ball.current) ball.current.visible = true;
           },
           [],
-          "shot",
+          T.shot,
         )
-        .fromTo(r.ball, { scale: 0 }, { scale: 1, duration: 0.25, ease: "back.out(2)" }, "shot")
-        .addLabel("release", release)
+        .fromTo(r.ball, { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(2)" }, T.shot)
         .call(
           () => {
             r.held = false;
             const from = ball.current ? ball.current.position.clone() : r.rim.clone();
-            r.path = shotPath(from, r.rim, outcome, flightS, apexM);
+            const path = shotPath(from, r.rim, outcome, flightS, apexM);
+            r.path = path;
+            trail.current?.lay((u) => path.at(u * path.flightS));
           },
           [],
-          "release",
+          release,
         )
-        .fromTo(r.flight, { t: 0 }, { t: plan.duration, duration: plan.duration, ease: "none" }, "release")
-        .addLabel("decided", decided)
+        .fromTo(r.flight, { t: 0 }, { t: plan.duration, duration: plan.duration, ease: "none" }, release)
+        // The arc grows with the ball, hangs a beat, then is drawn up into the basket.
+        .fromTo(r.arc, { head: 0, tail: 0 }, { head: 1, duration: plan.flightS, ease: "none", onUpdate: drawArc }, release)
+        .to(r.arc, { tail: 1, duration: 0.75, ease: "power2.in", onUpdate: drawArc }, decided + 0.15)
         .call(
           () => {
             if (!plan.made) return;
@@ -418,21 +327,47 @@ export function Matchup({
             hoop.current?.wobble();
           },
           [],
-          "decided",
+          decided,
         )
-        .call(() => setShooterClip(plan.made ? CLIPS.celebrate[0] : CLIPS.miss), [], "decided+=0.2")
-        .to(spin.rotation, { y: 0, duration: 0.6, ease: "power2.inOut" }, "decided+=0.3")
-        .addLabel("results", resultsAt)
-        .call(() => send({ type: "shotDone" }), [], "results");
-      showHoop(0, 0.5, "results+=0.2", tl);
+        .call(() => setShooterClip(plan.made ? CLIPS.celebrate[0] : CLIPS.miss), [], decided + REACT_S)
+        .to(spin.rotation, { y: 0, duration: 0.8, ease: "sine.inOut" }, back - 0.1)
+        .addLabel("back", back)
+        .call(() => send({ type: "shotDone" }), [], back)
+        .to(r.ball, { scale: 0, duration: 0.25 }, Math.min(release + plan.duration, camEnd) - 0.25)
+        .call(() => send({ type: "settled" }), [], camEnd);
+      showHoop(1, 0.5, T.hoop, tl);
+      showHoop(0, 0.6, back + 0.3, tl);
       r.timeline = tl;
       return;
     }
 
-    if (phase === "results" && r.timeline && r.timeline.time() < r.timeline.labels.results) {
-      // Skip / Esc: jump to the results beat (callbacks on the way still fire, so the end state is right).
-      r.timeline.seek("results", false);
+    if (phase === "settling" && spin && shooter && (!r.timeline || r.timeline.time() < r.timeline.labels.back)) {
+      // Skip / Esc: from wherever the shot got to, straight into the move back to him.
+      r.timeline?.kill();
       hideProps();
+      const wx = shooter.x * playerX;
+      const feet = new THREE.Vector3(wx, 0, 0);
+      const from = framingOf(feet, currentPose(camera as THREE.PerspectiveCamera), aspect);
+      const shot: ShotCamera = {
+        feet,
+        aspect,
+        from,
+        flight: from,
+        close: framingOf(feet, heroShot(shooter.x, wx, aspect), aspect),
+        swingAt: -1,
+        releaseAt: 0,
+        backAt: 0,
+        backFor: SKIP_BACK_FOR,
+      };
+      const clock = { t: 0 };
+      const tl = gsap.timeline();
+      tl.call(() => setShooterClip(CLIPS.idle[0]), [], 0)
+        .to(clock, { t: SKIP_BACK_FOR, duration: SKIP_BACK_FOR, ease: "none", onUpdate: () => void shotCameraAt(shot, clock.t, cameraOverride) }, 0)
+        .to(spin.rotation, { y: 0, duration: 0.6, ease: "sine.inOut" }, 0)
+        .to(r.hoop, { opacity: 0, duration: 0.3, onUpdate: () => hoop.current?.setOpacity(r.hoop.opacity) }, 0)
+        .call(() => send({ type: "settled" }), [], SKIP_BACK_FOR);
+      tl.addLabel("back", 0);
+      r.timeline = tl;
       return;
     }
 
@@ -458,8 +393,6 @@ export function Matchup({
   // glides across). With reduced motion there's no camera move; the stats just change.
   useEffect(() => {
     if (phase !== "results" || !viewing || reducedMotion) return;
-    const r = run.current;
-    if (r.timeline && r.timeline.isActive() && r.timeline.time() < r.timeline.labels.results + HERO_S) return;
     const side = sides.find((s) => s.side === viewing)!;
     const hero = heroShot(side.x, side.x * playerX, aspect);
     const o = cameraOverride;
@@ -500,11 +433,9 @@ export function Matchup({
       const p = r.path.at(r.flight.t);
       b.position.set(p.x, p.y, p.z);
       b.rotateX(-dt * Math.PI * 4); // backspin, about 2 turns a second
-      trail.current?.push(p);
       if (r.flight.t >= r.path.duration) {
         r.path = null;
         b.visible = false;
-        trail.current?.clear();
       }
     }
   });

@@ -9,7 +9,7 @@ import { restLabel } from "@/components/game/team-numbers";
 import { shortDate, tipoffET } from "@/lib/dates";
 import type { Side } from "@/lib/scene-store";
 import { roundedScore } from "@/lib/score";
-import { type GameExtras, predictedWinner, type SlateGame, verdict, winProb } from "@/lib/slate";
+import { faceOff, type GameExtras, predictedWinner, type SlateGame, verdict, winProb } from "@/lib/slate";
 import { hologramMatchup, readableTeamColor } from "@/lib/team-colors";
 import { teamPath } from "@/lib/team-page";
 import { requireTeam } from "@/lib/teams";
@@ -29,6 +29,26 @@ const other = (side: Side): Side => (side === "home" ? "away" : "home");
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 type Tab = "team" | "game" | "players";
+
+/** One half of the face-off: whose pick, the team, and a mark once the game has settled it. */
+function DuelSide({ who, name, color, right, chance }: { who: string; name: string; color: string; right?: boolean; chance?: string }) {
+  return (
+    <div className="duel__side" style={{ "--c": color } as CSSProperties}>
+      <span className="duel__who">
+        {who}
+        {right !== undefined && (
+          <span className="duel__mark" data-right={right}>
+            {right ? "✓ Right" : "✗ Wrong"}
+          </span>
+        )}
+      </span>
+      <span className="duel__team">
+        {name}
+        {chance && <span className="duel__chance tabular"> {chance}</span>}
+      </span>
+    </div>
+  );
+}
 
 /**
  * After a pick (DESIGN.md section 5): no panel. The camera is close on the viewed team's player
@@ -63,6 +83,7 @@ export function ResultsView({
   const otherTeam = game[otherSide];
   const isPick = viewing === pick;
   const v = verdict(game, viewing);
+  const duel = faceOff(game, pick);
   const shownColor = readableTeamColor(requireTeam(shown.teamId));
   const otherColor = readableTeamColor(requireTeam(otherTeam.teamId));
   // The teams' glow colors: bright on the dark background, and never alike.
@@ -82,6 +103,10 @@ export function ResultsView({
   const [tab, setTab] = useState<Tab>("team");
   const current = tabs.some(([t]) => t === tab) ? tab : "team";
 
+  // The blocks wait for the camera to reach a newly shown team; a new tab's come in quickly.
+  const [switched, setSwitched] = useState(false);
+  const [quick, setQuick] = useState(false);
+
   const scroller = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
@@ -93,6 +118,7 @@ export function ResultsView({
 
   const choose = (t: Tab) => {
     setTab(t);
+    setQuick(true);
     // Keep the tabs in view when the panel was scrolled down (phones).
     const el = tabRefs.current[t];
     if (el && scroller.current && scroller.current.scrollTop > el.offsetTop) scroller.current.scrollTo({ top: 0, behavior: "smooth" });
@@ -109,24 +135,26 @@ export function ResultsView({
     tabRefs.current[t]?.focus();
   };
 
-  const headline = v
-    ? isPick
+  // Nothing is right or wrong until the game is over; before that it's only you and the model.
+  const settled = v?.judgedBy === "final";
+  const headline = isPick
+    ? (duel?.headline ?? (v ? (v.right ? "You're right." : "Not this time.") : "Pick made."))
+    : settled
       ? v.right
-        ? "You're right."
-        : "Not this time."
-      : v.right
         ? "That one wins."
         : "Not that one."
-    : isPick
-      ? "Pick made."
-      : "The other side.";
+      : duel
+        ? model === viewing
+          ? "The model's pick."
+          : "Not the model's pick."
+        : "The other side.";
   const detail =
     v?.judgedBy === "final"
       ? `Final: ${game.away.abbr} ${game.awayScore}–${game.homeScore} ${game.home.abbr}.${
           shownP !== null ? ` The model gave the ${shown.name} ${pct(shownP)}.` : ""
         }`
       : shownP !== null
-        ? `The model gives the ${shown.name} a ${pct(shownP)} chance${v?.right ? "" : `, and likes the ${otherTeam.name}`}.`
+        ? `The model gives the ${shown.name} a ${pct(shownP)} chance.${game.status === "final" ? "" : " The final score settles it."}`
         : "";
   // The projected score from the viewed team's side, under the verdict.
   const projected = (() => {
@@ -136,7 +164,8 @@ export function ResultsView({
     const theirs = viewing === "home" ? r.away : r.home;
     return `Projected score: ${shown.abbr} ${mine}, ${otherTeam.abbr} ${theirs}.`;
   })();
-  // Staggered entrance: each block rises in a beat after the one above.
+  // One at a time: each block fades in after the one before it, and its own drawing (bars growing,
+  // dots sliding) starts as it appears (--at in results-view.css).
   let i = 0;
   const block = (extra?: CSSProperties) => ({ "--i": i++, ...extra }) as CSSProperties;
 
@@ -152,37 +181,55 @@ export function ResultsView({
       </button>
 
       <section ref={scroller} className="results__scroll" aria-labelledby="results-heading">
-        <div key={viewing} className="results__content">
+        <div key={viewing} className="results__content" data-switched={switched || undefined}>
           <p className="sr-only" aria-live="polite">
             {`${shown.city} ${shown.name}. ${headline} ${detail}${projected ? ` ${projected}` : ""}`}
           </p>
 
-          <header className="results__top results__block" style={block()}>
-            <div className="results__headline">
-              <p className="eyebrow">
-                {isPick ? `Your pick · ${shown.name}` : `If you'd picked the ${shown.name}`}
-                {model === viewing && <span className="results__tag">Model&apos;s pick</span>}
-              </p>
-              <h2 id="results-heading" ref={heading} tabIndex={-1} className="results__verdict" data-right={v?.right}>
+          {duel && (
+            <div className="duel results__block" style={block()}>
+              <DuelSide who="You" name={game[pick].name} color={colors[pick].color} right={duel.right?.you} />
+              <span className="duel__vs">{duel.same ? "Same" : "vs"}</span>
+              <DuelSide
+                who="Model"
+                name={game[duel.model].name}
+                color={colors[duel.model].color}
+                right={duel.right?.model}
+                chance={pct(duel.modelP)}
+              />
+            </div>
+          )}
+
+          <header className="results__top">
+            <div className="results__headline results__block" style={block()}>
+              {(!duel || !isPick) && (
+                <p className="eyebrow">{isPick ? `Your pick · ${shown.name}` : `The other side · ${shown.name}`}</p>
+              )}
+              <h2 id="results-heading" ref={heading} tabIndex={-1} className="results__verdict" data-right={settled ? v.right : undefined}>
                 {headline}
               </h2>
               {detail && <p className="results__detail">{detail}</p>}
               {projected && <p className="results__muted results__small results__projected">{projected}</p>}
-              <div className="results__badge">
-                <FinalBadge game={game} />
-              </div>
+              {/* With a prediction, the face-off already says who was right. */}
+              {!duel && (
+                <div className="results__badge">
+                  <FinalBadge game={game} />
+                </div>
+              )}
             </div>
             {shownP !== null ? (
-              <ChanceBalls
-                p={shownP}
-                elo={shownElo}
-                color={colors[viewing].color}
-                otherColor={colors[otherSide].color}
-                abbr={shown.abbr}
-                otherAbbr={otherTeam.abbr}
-              />
+              <div className="results__block results__chance" style={block()}>
+                <ChanceBalls
+                  p={shownP}
+                  elo={shownElo}
+                  color={colors[viewing].color}
+                  otherColor={colors[otherSide].color}
+                  abbr={shown.abbr}
+                  otherAbbr={otherTeam.abbr}
+                />
+              </div>
             ) : (
-              <p className="results__muted results__small results__no-pred">
+              <p className="results__muted results__small results__no-pred results__block" style={block()}>
                 {game.status === "scheduled"
                   ? "The prediction is published around 9 AM ET on game day."
                   : "No prediction was made before this game."}
@@ -217,20 +264,24 @@ export function ResultsView({
             id={`results-panel-${current}`}
             aria-labelledby={`results-tab-${current}`}
             className="results__panel"
+            data-quick={quick || undefined}
+            style={{ "--lead": i } as CSSProperties}
           >
             {current === "team" && (
               <div className="results__grid">
-                <div className="results__block" style={block()}>
-                  <p className="eyebrow results__muted">
-                    {shown.city} · {viewing === "home" ? "Home" : "Away"}
-                  </p>
-                  <h3 className="results__team-name">
-                    <Link href={teamPath(shown.abbr)} className="team-name-link" title={`${shown.city} ${shown.name}: the season`}>
-                      {shown.name}
-                    </Link>
-                  </h3>
-                  <RecordDonuts stats={shown.stats} />
-                  <div className="results__chips">
+                <div>
+                  <div className="results__block" style={block()}>
+                    <p className="eyebrow results__muted">
+                      {shown.city} · {viewing === "home" ? "Home" : "Away"}
+                    </p>
+                    <h3 className="results__team-name">
+                      <Link href={teamPath(shown.abbr)} className="team-name-link" title={`${shown.city} ${shown.name}: the season`}>
+                        {shown.name}
+                      </Link>
+                    </h3>
+                    <RecordDonuts stats={shown.stats} />
+                  </div>
+                  <div className="results__chips results__block" style={block()}>
                     {shown.stats.streak && (
                       <span className="chip" data-tone={shown.stats.streak.startsWith("W") ? "good" : "bad"}>
                         <span className="viz-label">Streak</span> <b className="tabular">{shown.stats.streak}</b>
@@ -241,14 +292,16 @@ export function ResultsView({
                     </span>
                   </div>
                 </div>
-                <div className="results__block" style={block()}>
-                  <h4 className="results__h">Scoring</h4>
-                  <ScoringDumbbell stats={shown.stats} />
+                <div>
+                  <div className="results__block" style={block()}>
+                    <h4 className="results__h">Scoring</h4>
+                    <ScoringDumbbell stats={shown.stats} />
+                  </div>
                   {extras && (
-                    <>
+                    <div className="results__block" style={block()}>
                       <h4 className="results__h results__h--gap">Last 10 · points scored and allowed</h4>
                       <ScoreLines games={extras.form[viewing]} color={colors[viewing].color} />
-                    </>
+                    </div>
                   )}
                 </div>
                 {advanced?.teams[viewing] && (
@@ -345,7 +398,11 @@ export function ResultsView({
       <button
         type="button"
         className="results__switch"
-        onClick={() => onView(otherSide)}
+        onClick={() => {
+          setSwitched(true);
+          setQuick(false);
+          onView(otherSide);
+        }}
         style={{ "--other": otherColor } as CSSProperties}
       >
         <span className="results__switch-label">See the</span> {otherTeam.name} <span aria-hidden>→</span>

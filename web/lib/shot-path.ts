@@ -1,7 +1,7 @@
 /**
  * The ball's path in the prediction cinematic (DESIGN.md section 4): an arc from the release point
- * to the rim, then an ending that depends on how confident the model is. No physics engine, just
- * keyframed segments relative to the rim.
+ * to the rim, then a clean swish when the pick is right or one of two misses when it's wrong, and on
+ * down to the floor. No physics engine, just segments relative to the rim.
  */
 
 export interface Vec3 {
@@ -10,32 +10,24 @@ export interface Vec3 {
   z: number;
 }
 
-export type ShotOutcome = "swish" | "backIron" | "rattle" | "rimOut" | "brick";
-
-/** Clean swish when confident, back iron in the middle, a rattle in when it's close to a coin flip. */
-export function shotOutcome(winnerProb: number): ShotOutcome {
-  if (winnerProb >= 0.7) return "swish";
-  if (winnerProb >= 0.58) return "backIron";
-  return "rattle";
-}
+export type ShotOutcome = "swish" | "rimOut" | "brick";
 
 /**
- * The shot for a user's pick: it goes in when the pick is right (by how confident the model is in
- * that team), and misses when it's wrong: around the rim and out when the picked team had a fair
- * chance (40%+), off the front of the rim when it didn't.
+ * The shot for a user's pick: a clean swish when the pick is right; when it's wrong, around the
+ * rim and out if the picked team had a fair chance (40%+), off the front of the rim if it didn't.
  */
 export function pickShot(right: boolean, pickProb: number): ShotOutcome {
-  if (right) return shotOutcome(pickProb);
+  if (right) return "swish";
   return pickProb >= 0.4 ? "rimOut" : "brick";
 }
-
-export const isMake = (o: ShotOutcome) => o === "swish" || o === "backIron" || o === "rattle";
 
 export interface ShotPath {
   outcome: ShotOutcome;
   made: boolean;
-  /** Seconds from release to the end of the path (through the net, or off the rim and down). */
+  /** Seconds from release to the end of the path (on the floor after a bounce). */
   duration: number;
+  /** Seconds from release to the rim: the clean arc (what the trail draws). */
+  flightS: number;
   /**
    * Seconds from release to the moment that decides it: through the rim for a make (flash, sparks,
    * net swing), off the rim for a miss.
@@ -52,8 +44,12 @@ export const APEX_ABOVE_M = 2.5;
 const RIM_RADIUS = 0.2286;
 /** Where the ball's center sits on the rim when it touches the iron (rim radius minus a bit). */
 const RIM_TOUCH = RIM_RADIUS - 0.06;
-const DROP_S = 0.35;
-const DROP_M = 0.9;
+/** How much of its speed the ball keeps through the net. */
+const NET_KEEPS = 0.4;
+const GRAVITY = 9.8;
+/** The ball's center when it touches the floor, and how much speed a bounce keeps. */
+const FLOOR_Y = 0.12;
+const BOUNCE = 0.55;
 
 type Segment = { duration: number; at: (u: number) => Vec3 };
 
@@ -84,6 +80,23 @@ function arc(p0: Vec3, p1: Vec3, apexY: number): (u: number) => Vec3 {
   return (u) => bezier(p0, c, p1, u);
 }
 
+/** From ``p`` moving at ``v``: down to the floor, then one bounce. */
+function toFloor(p: Vec3, v: Vec3): Segment[] {
+  const fall = (from: Vec3, vel: Vec3): Segment => {
+    const duration = (vel.y + Math.sqrt(vel.y * vel.y + 2 * GRAVITY * Math.max(0, from.y - FLOOR_Y))) / GRAVITY;
+    return {
+      duration,
+      at: (u) => {
+        const t = u * duration;
+        return add(add(from, scale(vel, t)), up(-0.5 * GRAVITY * t * t));
+      },
+    };
+  };
+  const down = fall(p, v);
+  const impact = v.y - GRAVITY * down.duration;
+  return [down, fall({ ...down.at(1), y: FLOOR_Y }, { x: v.x * 0.8, y: -impact * BOUNCE, z: v.z * 0.8 })];
+}
+
 export function shotPath(
   release: Vec3,
   rim: Vec3,
@@ -100,22 +113,17 @@ export function shotPath(
   const front = add(add(rim, scale(dir, -RIM_TOUCH)), up(0.06));
   const back = add(add(rim, scale(dir, RIM_TOUCH)), up(0.06));
 
-  const end =
-    outcome === "swish" ? add(rim, up(0.02)) : outcome === "backIron" || outcome === "rimOut" ? back : front;
-  const flight = arc(release, end, Math.max(release.y, end.y) + apexM);
-  // A slight acceleration over the flight (between linear and GSAP's power1.in).
-  const segments: Segment[] = [{ duration: flightS, at: (u) => flight(0.55 * u + 0.45 * u * u) }];
-  const made = isMake(outcome);
+  const end = outcome === "swish" ? add(rim, up(0.02)) : outcome === "rimOut" ? back : front;
+  const apexY = Math.max(release.y, end.y) + apexM;
+  // A Bezier at an even pace is a thrown ball's real path: steady sideways, slowing to the top,
+  // speeding up on the way down.
+  const segments: Segment[] = [{ duration: flightS, at: arc(release, end, apexY) }];
+  const made = outcome === "swish";
   let decidedAt = flightS;
-  if (outcome === "backIron") {
-    // Off the back iron, up a little, and down through the middle.
-    const bounce = arc(back, add(rim, up(0.02)), rim.y + 0.4);
-    segments.push({ duration: 0.42, at: bounce });
-  } else if (outcome === "rattle") {
-    // Off the front rim, up and over to the back, then around the rim before it drops.
-    const toBack = add(add(rim, scale(dir, RIM_TOUCH)), up(0.05));
-    segments.push({ duration: 0.5, at: arc(front, toBack, rim.y + 0.55) });
-    segments.push({ duration: 0.7, at: roll(rim, dir, 1.25, (u) => RIM_TOUCH * (1 - u)) });
+  if (made) {
+    // Through the net without stopping: the net takes the sideways speed and some of the drop.
+    const drop = (2 * (2 * apexY - (release.y + end.y) / 2 - end.y)) / flightS;
+    segments.push(...toFloor(end, { ...scale(dir, 0.25), y: -drop * NET_KEEPS }));
   } else if (outcome === "rimOut") {
     // Off the back iron, around the rim, and out the side.
     segments.push({ duration: 0.75, at: roll(rim, dir, 0.85, () => RIM_TOUCH) });
@@ -125,15 +133,17 @@ export function shotPath(
     const landing = { x: rim.x + (away.x / k) * 0.9, y: rim.y - 1.6, z: rim.z + (away.z / k) * 0.9 };
     segments.push({ duration: 0.6, at: arc(out, landing, rim.y + 0.12) });
     decidedAt = flightS + 0.75;
-  } else if (outcome === "brick") {
+  } else {
     // Off the front of the rim and back toward the shooter.
     const landing = add(add(rim, scale(dir, -1.8)), up(-1.8));
     segments.push({ duration: 0.7, at: arc(front, landing, rim.y + 0.4) });
   }
-  if (made) {
-    decidedAt = segments.reduce((s, seg) => s + seg.duration, 0);
-    const entry = segments.at(-1)!.at(1);
-    segments.push({ duration: DROP_S, at: (u) => add(entry, up(-DROP_M * u * u)) });
+  if (!made) {
+    // Carry on down from there at the speed it has.
+    const last = segments.at(-1)!;
+    const e = 1e-3;
+    const v = scale(add(last.at(1), scale(last.at(1 - e), -1)), 1 / (e * last.duration));
+    segments.push(...toFloor(last.at(1), v));
   }
   const duration = segments.reduce((s, seg) => s + seg.duration, 0);
 
@@ -141,6 +151,7 @@ export function shotPath(
     outcome,
     made,
     duration,
+    flightS,
     decidedAt,
     at(t) {
       let rest = Math.min(Math.max(t, 0), duration);

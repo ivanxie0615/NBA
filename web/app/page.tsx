@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ArenaLoader } from "@/components/arena-loader";
 import { HomeExperience } from "@/components/home/home-experience";
 import { todayET } from "@/lib/dates";
 import { getSlate } from "@/lib/db/queries";
@@ -11,12 +10,9 @@ import { defaultGame } from "@/lib/slate";
 
 export const metadata: Metadata = pageMeta({ title: "NBA Game Predictor", description: SITE_DESCRIPTION, path: "/" });
 
+/** While the games stream in: nothing yet, behind the curtain (components/home/curtain.tsx, in the layout). */
 function HomeShell() {
-  return (
-    <main id="main" className="h-svh min-h-[560px]" aria-busy>
-      <ArenaLoader label="Loading tonight's games" />
-    </main>
-  );
+  return <main id="main" className="h-svh min-h-[560px]" aria-busy />;
 }
 
 async function Home({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {

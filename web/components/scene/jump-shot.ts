@@ -6,7 +6,7 @@ import { JUMPSHOT_RELEASE_TIME } from "@/lib/scene-config";
  * A jump shot built in code (docs/DESIGN.md section 3). The AI-generated clips held the ball
  * overhead with both arms straight up; a real jumper sets the ball above the shooting eye with the
  * elbow under it, rises, releases at the top with the arm reaching toward the rim and a wrist
- * flick, and holds the follow-through while landing.
+ * flick, and holds the follow-through after he lands, watching the ball all the way to the rim.
  *
  * The shot is authored as paths for the body (hips, lean, head) and the hands, and turned into
  * joint rotations with two-bone IK for the arms and legs (feet stay planted until takeoff). It's
@@ -18,7 +18,9 @@ import { JUMPSHOT_RELEASE_TIME } from "@/lib/scene-config";
 
 /** Seconds into the clip when the ball leaves his hand: the top of the jump. */
 export const SHOT_RELEASE_S = JUMPSHOT_RELEASE_TIME;
-export const SHOT_DURATION_S = 2.2;
+export const SHOT_DURATION_S = 3;
+/** How long the follow-through is held: about when the ball gets there from center court. */
+const HOLD_S = 2.35;
 const FPS = 30;
 
 type Key<T> = [number, T];
@@ -183,9 +185,9 @@ export function buildJumpShot(scene: THREE.Object3D, stance: THREE.AnimationClip
   const landing = 1.3;
   // Forward lean of the torso (degrees), the head's look (negative = up, at the rim).
   const lean = spline([[0, 0], [0.3, 11], [0.6, 4], [SHOT_RELEASE_S, -2], [1.3, 3], [1.44, 8], [1.8, 1], [SHOT_DURATION_S, 0]]);
-  const look = spline([[0, 0], [0.35, -3], [0.75, -13], [1.3, -11], [1.8, -3], [SHOT_DURATION_S, 0]]);
+  const look = spline([[0, 0], [0.35, -3], [0.75, -13], [1.3, -11], [HOLD_S, -6], [SHOT_DURATION_S, 0]]);
   // Wrist: cocked back under the ball, then the flick, held in the follow-through.
-  const wrist = spline([[0, 0], [0.3, -10], [0.78, -55], [SHOT_RELEASE_S, -40], [1.05, 45], [1.2, 65], [1.48, 62], [1.95, 0], [SHOT_DURATION_S, 0]]);
+  const wrist = spline([[0, 0], [0.3, -10], [0.78, -55], [SHOT_RELEASE_S, -40], [1.05, 45], [1.2, 65], [1.48, 62], [HOLD_S, 58], [2.8, 0], [SHOT_DURATION_S, 0]]);
 
   // --- The ball and the hands (body frame, before the jump's lift) ---------------------------
   const ball = spline3([
@@ -200,7 +202,8 @@ export function buildJumpShot(scene: THREE.Object3D, stance: THREE.AnimationClip
     [SHOT_RELEASE_S, new THREE.Vector3(-0.14, 1.98, 0.24)],
     [1.08, new THREE.Vector3(-0.15, 2.12, 0.42)],
     [1.48, new THREE.Vector3(-0.15, 2.08, 0.44)],
-    [1.95, handR0.clone()],
+    [HOLD_S, new THREE.Vector3(-0.15, 2.0, 0.46)],
+    [2.85, handR0.clone()],
     [SHOT_DURATION_S, handR0.clone()],
   ]);
   // Guide hand: on the side of the ball, then off it and down.
@@ -257,9 +260,8 @@ export function buildJumpShot(scene: THREE.Object3D, stance: THREE.AnimationClip
       lifted(followR(t, v.r));
       lifted(followL(t, v.l));
       // Back to the stance: no lift at the end.
-      const settle = smooth((t - 1.48) / 0.47);
-      v.r.y -= dy * settle;
-      v.l.y -= dy * settle;
+      v.r.y -= dy * smooth((t - HOLD_S) / 0.47);
+      v.l.y -= dy * smooth((t - 1.48) / 0.47);
     }
     const shoulderR = world(rArm, tmp.d);
     twoBone(rArm, rFore, rHand, v.r, tmp.e.copy(shoulderR).add(tmp.c.set(-0.12, -0.35, 0.4)));

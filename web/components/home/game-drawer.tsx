@@ -207,6 +207,7 @@ export function GameDrawer({
         type="button"
         className="game-drawer__tab"
         data-lens
+        data-draw
         aria-expanded={open}
         aria-controls="game-drawer"
         data-open={open || undefined}

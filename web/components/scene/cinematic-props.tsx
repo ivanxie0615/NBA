@@ -2,7 +2,7 @@
 
 /**
  * The props of the prediction cinematic (DESIGN.md section 4): a hoop drawn in light, a real
- * basketball with a glowing trail, the flash at the rim and the burst of sparks. Each exposes a
+ * basketball, the arc of its flight drawn in light, the flash at the rim and the burst of sparks. Each exposes a
  * small handle; the cinematic (matchup.tsx) drives them.
  */
 import { useFrame } from "@react-three/fiber";
@@ -184,56 +184,148 @@ export function Ball({ ref }: { ref?: Ref<THREE.Mesh> }) {
 
 // --- Trail ----------------------------------------------------------------------------------
 
-const TRAIL = 22;
+/** Cross-sections along the arc. */
+const ARC_STEPS = 240;
+/** Half the ribbon's width (m) where the ball left his hand and where it meets the rim. */
+const ARC_BASE = 0.2;
+const ARC_TIP = 0.014;
 
 export interface TrailHandle {
-  push(p: Vec3): void;
+  /** Lay the whole arc out; nothing shows until ``set``. ``at`` takes 0 (the hand) to 1 (the rim). */
+  lay(at: (u: number) => Vec3): void;
+  /** Show the arc from ``tail`` to ``head`` (0 to 1 each). */
+  set(head: number, tail: number): void;
   clear(): void;
 }
 
-/** A short glowing trail of points behind the ball, in the team color. */
+const ARC_VERTEX = /* glsl */ `
+  attribute vec3 aAlong;
+  attribute vec2 aUv; // x: 0 at the hand, 1 at the rim; y: -1..1 across
+  uniform float uBase, uTip, uPixel;
+  varying vec2 vArc;
+  void main() {
+    vArc = aUv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 along = (modelViewMatrix * vec4(aAlong, 0.0)).xyz;
+    // A flat ribbon that always shows the camera its face.
+    vec3 across = normalize(cross(along, mv.xyz));
+    // Thick at the hand, thinning all the way to the rim, rounded off where it starts. Never under
+    // a pixel and a half, so the far end stays a clean line.
+    float w = mix(uBase, uTip, pow(aUv.x, 0.6)) * sqrt(1.0 - pow(1.0 - clamp(aUv.x / 0.022, 0.0, 1.0), 2.0));
+    mv.xyz += across * aUv.y * max(w, 1.5 * uPixel * -mv.z);
+    gl_Position = projectionMatrix * mv;
+  }`;
+const ARC_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uHead, uTail, uTime;
+  varying vec2 vArc;
+  float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+  // A soft pulse of light running up one lane of the ribbon.
+  float flow(float s, float lane) {
+    float w = sin(6.2832 * (s * (1.2 + 1.6 * hash(lane)) - uTime * (0.7 + hash(lane + 7.0)) + hash(lane + 3.0)));
+    return smoothstep(0.2, 1.0, w);
+  }
+  void main() {
+    float s = vArc.x;
+    float shown = step(s, uHead) * smoothstep(uTail - 0.001, uTail + 0.12 * step(0.001, uTail), s);
+    if (shown < 0.001) discard;
+    float x = abs(vArc.y);
+    // A white-hot core in a body of team color, with streaks of light running up it to the ball.
+    float core = exp(-x * x * 22.0);
+    float body = pow(1.0 - x, 1.4);
+    float lane = (vArc.y * 0.5 + 0.5) * 7.0;
+    float l0 = floor(lane), lf = smoothstep(0.0, 1.0, fract(lane));
+    float streak = mix(flow(s, l0), flow(s, l0 + 1.0), lf);
+    // Brightest at the ball, and a little at the base.
+    float lead = exp(-(uHead - s) * 9.0);
+    vec3 c = uColor * body * (0.75 + 0.9 * streak) + vec3(1.0) * core * (0.55 + 0.9 * lead);
+    gl_FragColor = vec4(c * (1.0 + 0.8 * lead) * shown, 1.0);
+  }`;
+
+/**
+ * The shot drawn in light: a ribbon along the ball's whole arc, thick where it left his hand and
+ * thinning to a line at the rim, in the team color round a white-hot core. It grows with the ball,
+ * hangs there, then is drawn up into the basket from its thick end.
+ */
 export function Trail({ color, ref }: { color: string; ref?: Ref<TrailHandle> }) {
-  const { geometry, material } = useMemo(() => {
-    const c = new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.2);
-    const col: number[] = [];
-    const size: number[] = [];
-    for (let i = 0; i < TRAIL; i++) {
-      const k = 1 - i / TRAIL;
-      col.push(c.r * k * 1.8, c.g * k * 1.8, c.b * k * 1.8);
-      size.push(5 * k + 1);
+  const geometry = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const n = (ARC_STEPS + 1) * 2;
+    const uv: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= ARC_STEPS; i++) {
+      uv.push(i / ARC_STEPS, -1, i / ARC_STEPS, 1);
+      const k = i * 2;
+      if (i < ARC_STEPS) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
     }
-    return { geometry: geometryFrom(new Array(TRAIL * 3).fill(0), col, size), material: pointsMaterial(12, 0) };
-  }, [color]);
-  const points = useRef<THREE.Points>(null);
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("aAlong", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("aUv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    return g;
+  }, []);
+  const material = useMemo<THREE.ShaderMaterialParameters>(
+    () => ({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color(color).multiplyScalar(1.5) },
+        uBase: { value: ARC_BASE },
+        uTip: { value: ARC_TIP },
+        uPixel: { value: 0.001 },
+        uHead: { value: 0 },
+        uTail: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: ARC_VERTEX,
+      fragmentShader: ARC_FRAGMENT,
+    }),
+    [color],
+  );
+  const mesh = useRef<THREE.Mesh>(null);
   const mat = useRef<THREE.ShaderMaterial>(null);
-  const count = useRef(0);
 
   useImperativeHandle(ref, () => ({
-    push(p) {
-      const attr = points.current?.geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
-      if (!attr) return;
-      const a = attr.array as Float32Array;
-      a.copyWithin(3, 0, (TRAIL - 1) * 3);
-      a[0] = p.x;
-      a[1] = p.y;
-      a[2] = p.z;
-      // Until the trail fills up, park the unused points on the newest one.
-      count.current = Math.min(TRAIL, count.current + 1);
-      for (let i = count.current; i < TRAIL; i++) a.set([p.x, p.y, p.z], i * 3);
-      attr.needsUpdate = true;
-      if (points.current) points.current.visible = true;
+    lay(at) {
+      const g = mesh.current?.geometry;
+      if (!g) return;
+      const pos = g.getAttribute("position") as THREE.BufferAttribute;
+      const along = g.getAttribute("aAlong") as THREE.BufferAttribute;
+      for (let i = 0; i <= ARC_STEPS; i++) {
+        const p = at(i / ARC_STEPS);
+        const a = at(Math.max(0, i - 1) / ARC_STEPS);
+        const b = at(Math.min(ARC_STEPS, i + 1) / ARC_STEPS);
+        for (const k of [i * 2, i * 2 + 1]) {
+          pos.setXYZ(k, p.x, p.y, p.z);
+          along.setXYZ(k, b.x - a.x, b.y - a.y, b.z - a.z);
+        }
+      }
+      pos.needsUpdate = true;
+      along.needsUpdate = true;
+    },
+    set(head, tail) {
+      if (!mesh.current || !mat.current) return;
+      mat.current.uniforms.uHead.value = head;
+      mat.current.uniforms.uTail.value = tail;
+      mesh.current.visible = head > 0 && tail < 1;
     },
     clear() {
-      count.current = 0;
-      if (points.current) points.current.visible = false;
+      if (mesh.current) mesh.current.visible = false;
     },
   }));
-  useFrame(({ viewport }) => tickPoints(mat.current, viewport.dpr, null));
+  useFrame(({ clock, camera, size }) => {
+    if (!mat.current) return;
+    mat.current.uniforms.uTime.value = clock.elapsedTime;
+    const fov = (camera as THREE.PerspectiveCamera).fov;
+    mat.current.uniforms.uPixel.value = (2 * Math.tan((fov * Math.PI) / 360)) / size.height;
+  });
 
   return (
-    <points ref={points} geometry={geometry} visible={false} frustumCulled={false}>
+    <mesh ref={mesh} geometry={geometry} visible={false} frustumCulled={false}>
       <shaderMaterial ref={mat} args={[material]} />
-    </points>
+    </mesh>
   );
 }
 
