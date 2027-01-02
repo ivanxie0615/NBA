@@ -190,6 +190,9 @@
   line-height: 0.92;
   font-weight: 850;
   text-transform: uppercase;
+}
+/* Focused by the page for screen readers, never by tabbing, so it shows no ring. */
+.results .results__verdict:focus-visible {
   outline: none;
 }
 .results__verdict[data-right="true"] {

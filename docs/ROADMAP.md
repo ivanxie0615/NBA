@@ -597,6 +597,7 @@ The user's requests, 2026-12-31.
 Notes:
 - The shot's problem was timing, not the motion: the camera kept drifting through the flight and the shot started after the swing looked finished. Mixamo still has no jump shot, so the shot stays in code.
 - `web/public/dev-tmp/player_hq.glb` has the same 31,111 triangles as the live player, so it can only differ in textures. A better-looking player needs a new mesh, rigged to the same skeleton.
+- README images retaken on 2027-01-01 from the live site, as in Phase 10 (headless Chrome, CDP screencast); the GIF is 540px, 10 fps and 200 colors (5.2 MB).
 - `PerformanceMonitor` can drop post-processing (the glow) on a desktop holding about 60 fps, after its density steps go back and forth. Seen on the development machine; not changed.
 
 ## Later ideas
